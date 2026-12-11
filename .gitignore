@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+# Node
+node_modules/
+dist/
+build/
+# Secrets et environnement
+.env
+*.env
+# Système
+.DS_Store
+.idea/
+.vscode/
