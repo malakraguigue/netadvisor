@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn[standard]
+sqlalchemy>=2.0
+oracledb
+pandas
+bcrypt>=4.1
+pytest
+httpx
