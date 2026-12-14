@@ -1,9 +1,12 @@
 import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import HistoriqueImports from './pages/HistoriqueImports.jsx'
+import RapportImport from './pages/RapportImport.jsx'
 import Utilisateurs from './pages/Utilisateurs.jsx'
 
 // Une entrée par page du menu : chaque US ajoute la sienne ici
 const PAGES = [
+  { chemin: '/imports', libelle: 'Historique des imports', element: <HistoriqueImports /> },
   { chemin: '/utilisateurs', libelle: 'Utilisateurs', element: <Utilisateurs /> },
 ]
 
@@ -28,6 +31,7 @@ export default function App() {
       <Container sx={{ py: 3 }}>
         <Routes>
           {PAGES.map((page) => <Route key={page.chemin} path={page.chemin} element={page.element} />)}
+          <Route path="/imports/:idImport/rapport" element={<RapportImport />} />
           <Route path="*" element={<Navigate to={PAGES[0].chemin} replace />} />
         </Routes>
       </Container>
