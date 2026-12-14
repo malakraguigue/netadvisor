@@ -7,3 +7,4 @@ sqlplus -s / as sysdba @01_admin.sql "$NETADVISOR_OWNER_PASSWORD" "$NETADVISOR_A
 sqlplus -s / as sysdba @02_schema.sql
 sqlplus -s / as sysdba @03_droits.sql
 sqlplus -s / as sysdba @04_donnees_depart.sql
+sqlplus -s / as sysdba @05_procedures.sql
