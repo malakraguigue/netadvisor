@@ -43,3 +43,29 @@ Comptes Oracle : NETADVISOR_OWNER (crée le schéma), NETADVISOR_APP (utilisé p
 sans droit de suppression sur les utilisateurs), NETADVISOR_LECTURE (lecture seule).
 Compte administrateur de l'application, pour le développement uniquement :
 identifiant `admin`, mot de passe `ChangeMe!2026` (à changer).
+
+## Lancer l'API (FastAPI)
+
+Depuis `backend/`, avec Oracle démarré :
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+set -a; source ../.env; set +a
+NETADVISOR_AUTH_DEV=1 uvicorn app.main:app --reload   # documentation : http://localhost:8000/docs
+pytest                                               # tests, sans base
+```
+
+`NETADVISOR_AUTH_DEV=1` : en attendant la connexion par JWT (US-01), l'appelant est considéré comme
+l'administrateur de départ. Sans cette variable, les routes protégées répondent 401.
+Ne jamais l'activer ailleurs que sur son poste.
+
+## Lancer le front (React + MUI)
+
+Depuis `frontend/`, avec l'API lancée sur le port 8000 :
+
+```bash
+npm install
+npm run dev    # http://localhost:5173 (les appels /api sont redirigés vers l'API)
+npm test       # tests
+```
