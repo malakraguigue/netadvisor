@@ -1,4 +1,4 @@
-"""Essai manuel : lire le CSV d'exemple et le placer dans STG_KPI (annulé à la fin, rien n'est gardé).
+"""Essai manuel : lire et nettoyer le CSV d'exemple, puis le placer dans STG_KPI (annulé à la fin, rien n'est gardé).
 
 À lancer depuis le dossier backend :  python scripts/essai_staging.py
 """
@@ -11,6 +11,7 @@ from sqlalchemy import text
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.etl.lecture import lire_csv
+from app.etl.nettoyage import nettoyer
 from app.etl.staging import charger_staging, creer_import, creer_moteur, identifiant_utilisateur
 
 
@@ -27,9 +28,13 @@ charger_env(racine / ".env")
 df, rapport = lire_csv(racine / "data" / "echantillon_kpi.csv")
 print("Lignes lues :", rapport["nb_lignes_lues"])
 
-# Provisoire : le nettoyage (SCRUM-30) n'existe pas encore, on écarte à la main les lignes sans clé.
-df = df.dropna(subset=["date_mesure", "code_cellule", "code_site"])
-print("Lignes avec clés complètes :", len(df))
+df, rejets, rapport_nettoyage = nettoyer(df)
+print("Lignes propres :", len(df))
+print("Doublons :", rapport_nettoyage["nb_doublons"])
+print("Valeurs manquantes :", rapport_nettoyage["nb_valeurs_manquantes"])
+print("Lignes rejetées :", rapport_nettoyage["nb_lignes_rejetees"])
+for rejet in rejets:
+    print(f"  ligne {rejet['numero_ligne']} : {rejet['motif']}")
 
 moteur = creer_moteur()
 with moteur.connect() as connexion:
