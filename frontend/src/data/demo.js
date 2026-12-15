@@ -1,5 +1,5 @@
 // DONNÉES DE DÉMONSTRATION reprises du prototype.
-// Chaque story remplacera ces constantes par les appels à l'API (services/api.js).
+// Chaque story remplacera ces constantes par les appels à l'API (src/api/).
 
 export const gravites = {
   Critique: ['var(--rose-bg)', 'var(--rose)'],

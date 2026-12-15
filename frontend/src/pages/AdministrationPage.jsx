@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { EnTetePage, Pastille } from '../components/commun'
 import { regles, seuils, utilisateurs } from '../data/demo'
 
@@ -17,9 +18,9 @@ function Utilisateurs() {
     <section className="card fade" style={styleSection}>
       <div style={styleBarre}>
         <h2 className="titre-carte">Comptes utilisateurs</h2>
-        <button type="button" className="btn">
+        <Link to="/utilisateurs" className="btn">
           Créer un compte
-        </button>
+        </Link>
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table>

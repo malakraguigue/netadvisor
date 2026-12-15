@@ -1,13 +1,14 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from './Logo'
 import { BoutonMode } from './commun'
 import { IconeNotifications, IconeRecherche } from './icons'
 import { CLE_ROLE, entreesMenu, roles } from '../navigation'
-import { CLE_JETON } from '../services/api'
+import { CLE_JETON } from '../api/client.js'
 import { useMode } from '../mode/modeContext'
 
 export default function Layout() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { mode, basculer } = useMode()
   // TEMPORAIRE : le rôle viendra du jeton JWT avec US-01 / US-02
   const profil = roles[localStorage.getItem(CLE_ROLE)] ?? roles.analyste
@@ -26,8 +27,14 @@ export default function Layout() {
         </Link>
 
         <div className="menu-liste">
-          {entreesMenu.map(({ chemin, libelle, Icone, badge }) => (
-            <NavLink key={chemin} to={chemin} className={({ isActive }) => (isActive ? 'nav actif' : 'nav')}>
+          {entreesMenu.map(({ chemin, libelle, Icone, badge, aussi = [] }) => (
+            <NavLink
+              key={chemin}
+              to={chemin}
+              className={({ isActive }) =>
+                isActive || aussi.some((c) => pathname.startsWith(c)) ? 'nav actif' : 'nav'
+              }
+            >
               <Icone />
               {libelle}
               {badge && <span className="nav-badge">{badge}</span>}

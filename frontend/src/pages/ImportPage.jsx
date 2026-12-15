@@ -228,7 +228,12 @@ export default function ImportPage() {
       </section>
 
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 className="titre-carte">Historique des imports</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <h2 className="titre-carte">Historique des imports</h2>
+          <Link to="/imports" className="btn2">
+            Historique réel et rapports de qualité
+          </Link>
+        </div>
         <div style={{ overflowX: 'auto' }}>
           <table>
             <thead>

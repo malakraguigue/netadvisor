@@ -1,17 +1,17 @@
-"""Point d'entrée de l'API NetAdvisor."""
+"""Point d'entrée de l'API NetAdvisor. Lancement, depuis backend/ : uvicorn app.main:app --reload"""
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.admin.router import router as admin_router
-from app.anomalies.router import router as anomalies_router
-from app.auth.router import router as auth_router
+from app.anomalies.routes import router as router_anomalies
+from app.auth.routes import router as router_auth
+from app.base_de_donnees import verifier_base
 from app.core.config import get_settings
-from app.core.database import verifier_base
-from app.etl.router import router as etl_router
-from app.imports.router import router as imports_router
-from app.kpi.router import router as kpi_router
-from app.recommandations.router import router as recommandations_router
+from app.etl.routes import router as router_etl
+from app.imports.routes import router as router_imports
+from app.kpi.routes import router as router_kpi
+from app.recommandations.routes import router as router_recommandations
+from app.utilisateurs.routes import router as router_utilisateurs
 
 settings = get_settings()
 
@@ -26,13 +26,13 @@ app.add_middleware(
 )
 
 for router in (
-    auth_router,
-    imports_router,
-    etl_router,
-    kpi_router,
-    anomalies_router,
-    recommandations_router,
-    admin_router,
+    router_auth,
+    router_utilisateurs,
+    router_imports,
+    router_etl,
+    router_kpi,
+    router_anomalies,
+    router_recommandations,
 ):
     app.include_router(router)
 

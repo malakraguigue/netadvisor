@@ -1,0 +1,89 @@
+"""ETL, étape TRANSFORM : doublons et valeurs manquantes.
+
+Entrée : le DataFrame renvoyé par lire_csv (toutes les valeurs en texte, colonne numero_ligne).
+Sortie : (lignes propres, lignes rejetées, rapport). L'entrée n'est jamais modifiée.
+
+Règles appliquées (critères de la user story) :
+- une date, une cellule, un site ou une région absent entraîne le rejet de la ligne,
+  avec un motif lisible (enregistré ensuite dans REJET_LIGNE) ;
+- deux lignes de même cellule et même date donnent une seule ligne (la première du fichier
+  est gardée) et le doublon est compté ;
+- un indicateur vide (trafic, taux de coupure, débit, latence, disponibilité) est gardé vide
+  (NULL en base) et compté dans nb_valeurs_manquantes.
+
+En attente des règles RG-ETL : le remplacement éventuel d'un indicateur vide (et donc les
+lignes corrigées, nb_lignes_corrigees vaut 0 pour l'instant).
+"""
+import pandas as pd
+
+from app.etl.lecture import COLONNES_OBLIGATOIRES
+
+# Champs sans lesquels une ligne ne peut pas être chargée (non nuls dans STG_KPI).
+CHAMPS_OBLIGATOIRES = {
+    "date_mesure": "date",
+    "code_cellule": "cellule",
+    "code_site": "site",
+    "nom_region": "région",
+}
+CLE_DOUBLON = ["code_cellule", "date_mesure"]
+INDICATEURS = ["trafic_go", "taux_coupure_pct", "debit_mbps", "latence_ms", "disponibilite_pct"]
+
+# Tailles des colonnes de REJET_LIGNE
+TAILLE_CONTENU_BRUT = 2000
+TAILLE_MOTIF = 200
+
+
+def _texte_nettoye(serie: pd.Series) -> pd.Series:
+    """Enlève les espaces autour des valeurs ; une valeur vide ou faite d'espaces devient manquante."""
+    texte = serie.astype("string").str.strip()
+    return texte.mask(texte == "")
+
+
+def _motif(absents: list[str]) -> str:
+    noms = ", ".join(CHAMPS_OBLIGATOIRES[nom] for nom in absents)
+    if len(absents) == 1:
+        return f"Champ obligatoire absent : {noms}"
+    return f"Champs obligatoires absents : {noms}"
+
+
+def nettoyer(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
+    """Applique les règles de rejet, de doublon et de valeurs manquantes.
+
+    Renvoie :
+    - les lignes propres (mêmes colonnes que l'entrée, valeurs sans espaces autour) ;
+    - les rejets : liste de {numero_ligne, contenu_brut, motif}, prête pour REJET_LIGNE ;
+    - le rapport : nb_doublons, nb_valeurs_manquantes, nb_lignes_corrigees, nb_lignes_rejetees.
+    """
+    lignes = df.copy()
+    for nom in COLONNES_OBLIGATOIRES:
+        lignes[nom] = _texte_nettoye(lignes[nom])
+
+    # 1. Rejet des lignes sans date, cellule, site ou région
+    absents = lignes[list(CHAMPS_OBLIGATOIRES)].isna()
+    a_rejeter = absents.any(axis=1)
+
+    brut = df.loc[a_rejeter, COLONNES_OBLIGATOIRES].astype("string").fillna("")
+    rejets = [
+        {
+            "numero_ligne": int(lignes.at[index, "numero_ligne"]),
+            "contenu_brut": ";".join(brut.loc[index])[:TAILLE_CONTENU_BRUT],
+            "motif": _motif([nom for nom in CHAMPS_OBLIGATOIRES if absents.at[index, nom]])[:TAILLE_MOTIF],
+        }
+        for index in lignes.index[a_rejeter]
+    ]
+
+    # 2. Doublons : même cellule et même date, on garde la première ligne du fichier
+    valides = lignes[~a_rejeter]
+    est_doublon = valides.duplicated(subset=CLE_DOUBLON, keep="first")
+    propres = valides[~est_doublon].reset_index(drop=True)
+
+    # 3. Valeurs manquantes des indicateurs : gardées vides et comptées
+    nb_valeurs_manquantes = int(propres[INDICATEURS].isna().sum().sum())
+
+    rapport = {
+        "nb_doublons": int(est_doublon.sum()),
+        "nb_valeurs_manquantes": nb_valeurs_manquantes,
+        "nb_lignes_corrigees": 0,
+        "nb_lignes_rejetees": len(rejets),
+    }
+    return propres, rejets, rapport

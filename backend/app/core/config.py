@@ -1,7 +1,8 @@
-"""Configuration lue depuis les variables d'environnement (.env).
+"""Réglages de l'API lus depuis les variables d'environnement (.env).
 
 Aucune valeur sensible n'est écrite dans le code : tout vient du fichier .env
 (à la racine du dépôt ou dans backend/), qui n'est jamais versionné.
+Les réglages Oracle sont lus par app.etl.staging.creer_moteur.
 """
 
 from functools import lru_cache
@@ -16,11 +17,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Oracle
-    oracle_user: str = ""
-    oracle_password: str = ""
-    oracle_dsn: str = "localhost:1521/FREEPDB1"
-
     # API
     cors_origins: str = "http://localhost:5173"
 
@@ -32,10 +28,6 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-
-    @property
-    def oracle_configured(self) -> bool:
-        return bool(self.oracle_user and self.oracle_password and self.oracle_dsn)
 
 
 @lru_cache
