@@ -1,0 +1,588 @@
+{
+  "01_import_nominal.csv": {
+    "lignes": 50,
+    "chargees": 50,
+    "rejetees": 0,
+    "anomalies": 0
+  },
+  "09_etl_erreurs_qualite.csv": {
+    "lignes": 52,
+    "doublons_supprimes": 2,
+    "rejetees": 6,
+    "corrigees": 5,
+    "valeurs_manquantes": 3,
+    "chargees": 44,
+    "detail": [
+      [
+        4,
+        "date au format JJ/MM/AAAA",
+        "corrigée en 2026-11-01"
+      ],
+      [
+        8,
+        "date impossible",
+        "ligne rejetée (DATE_INVALIDE)"
+      ],
+      [
+        10,
+        "case vide (trafic)",
+        "valeur manquante signalée, ligne conservée"
+      ],
+      [
+        13,
+        "doublon exact de la ligne 12",
+        "ligne supprimée"
+      ],
+      [
+        17,
+        "valeur impossible (disponibilite = 150)",
+        "ligne rejetée (VALEUR_INVALIDE)"
+      ],
+      [
+        18,
+        "date au format JJ/MM/AAAA",
+        "corrigée en 2026-11-04"
+      ],
+      [
+        24,
+        "case vide (latence)",
+        "valeur manquante signalée, ligne conservée"
+      ],
+      [
+        26,
+        "virgule décimale (latence)",
+        "corrigée en point décimal"
+      ],
+      [
+        32,
+        "date au format AAAA/MM/JJ (non accepté)",
+        "ligne rejetée (DATE_INVALIDE)"
+      ],
+      [
+        33,
+        "texte dans un nombre (trafic = N/A)",
+        "ligne rejetée (VALEUR_INVALIDE)"
+      ],
+      [
+        38,
+        "doublon exact de la ligne 37",
+        "ligne supprimée"
+      ],
+      [
+        41,
+        "espaces et minuscules (cellule)",
+        "corrigée en CELL_003"
+      ],
+      [
+        42,
+        "case vide (debit)",
+        "valeur manquante signalée, ligne conservée"
+      ],
+      [
+        44,
+        "minuscules (cellule)",
+        "corrigée en CELL_001"
+      ],
+      [
+        46,
+        "valeur impossible (taux_coupure négatif)",
+        "ligne rejetée (VALEUR_INVALIDE)"
+      ],
+      [
+        50,
+        "identifiant de cellule vide",
+        "ligne rejetée (MANQUANT_CLE)"
+      ]
+    ]
+  },
+  "10_etl_tout_invalide.csv": {
+    "lignes": 10,
+    "chargees": 0,
+    "rejetees": 10
+  },
+  "17_etl_plus_de_50_pct_rejets.csv": {
+    "lignes": 20,
+    "rejetees": 12,
+    "chargees": 0,
+    "statut": "Échoué"
+  },
+  "11_anomalies_seuils.csv": {
+    "lignes": 50,
+    "anomalies": 6,
+    "detail": [
+      [
+        37,
+        "CELL_001",
+        "2026-11-08",
+        "taux_coupure 2,5 %",
+        "faible",
+        "surveiller la cellule, vérifier les alarmes"
+      ],
+      [
+        38,
+        "CELL_002",
+        "2026-11-08",
+        "taux_coupure 4,0 %",
+        "moyenne",
+        "analyser les coupures (couverture, interférences, handovers)"
+      ],
+      [
+        39,
+        "CELL_003",
+        "2026-11-08",
+        "taux_coupure 8,2 %",
+        "critique",
+        "intervention rapide sur la cellule"
+      ],
+      [
+        45,
+        "CELL_004",
+        "2026-11-09",
+        "latence 140 ms",
+        "moyenne",
+        "vérifier la transmission / le lien du site"
+      ],
+      [
+        46,
+        "CELL_005",
+        "2026-11-09",
+        "disponibilite 93,5 %",
+        "critique",
+        "panne probable : intervention sur site (alimentation, matériel)"
+      ],
+      [
+        51,
+        "CELL_005",
+        "2026-11-10",
+        "debit 6,0 Mbit/s",
+        "moyenne",
+        "vérifier la charge et la qualité radio de la cellule"
+      ]
+    ]
+  },
+  "12_anomalies_ecart_historique.csv": {
+    "lignes": 90,
+    "anomalies_par_seuil": 0,
+    "min_debit_CELL_002_apres": 14.4,
+    "max_coupure_CELL_003_apres": 2.0
+  },
+  "13_anomalies_saturation.csv": {
+    "lignes": 42,
+    "cellule": "CELL_002",
+    "jours": "2026-11-10 au 2026-11-14"
+  },
+  "14_anomalies_valeurs_limites.csv": {
+    "lignes": 11,
+    "chargees": 11,
+    "rejetees": 0,
+    "anomalies": 6,
+    "detail": [
+      [
+        2,
+        "CELL_001",
+        {
+          "taux_coupure": 2.0
+        },
+        "pas d'anomalie"
+      ],
+      [
+        3,
+        "CELL_002",
+        {
+          "taux_coupure": 2.01
+        },
+        "anomalie"
+      ],
+      [
+        4,
+        "CELL_003",
+        {
+          "debit": 10.0
+        },
+        "pas d'anomalie"
+      ],
+      [
+        5,
+        "CELL_004",
+        {
+          "debit": 9.9
+        },
+        "anomalie"
+      ],
+      [
+        6,
+        "CELL_005",
+        {
+          "latence": 100
+        },
+        "pas d'anomalie"
+      ],
+      [
+        7,
+        "CELL_006",
+        {
+          "latence": 101
+        },
+        "anomalie"
+      ],
+      [
+        8,
+        "CELL_007",
+        {
+          "disponibilite": 99.0
+        },
+        "pas d'anomalie"
+      ],
+      [
+        9,
+        "CELL_008",
+        {
+          "disponibilite": 98.99
+        },
+        "anomalie"
+      ],
+      [
+        10,
+        "CELL_009",
+        {
+          "taux_coupure": 0,
+          "disponibilite": 100
+        },
+        "pas d'anomalie"
+      ],
+      [
+        11,
+        "CELL_010",
+        {
+          "taux_coupure": 100
+        },
+        "anomalie"
+      ],
+      [
+        12,
+        "CELL_011",
+        {
+          "disponibilite": 0
+        },
+        "anomalie"
+      ]
+    ]
+  },
+  "15_dashboard_multi_regions.csv": {
+    "lignes": 1080,
+    "cellules": 36,
+    "regions": 6,
+    "jours": 30,
+    "top3_coupure": [
+      "CELL_014",
+      "CELL_027",
+      "CELL_005"
+    ],
+    "anomalies": 0
+  },
+  "16_performance_50000_lignes.csv": {
+    "lignes": 50000,
+    "cellules": 500,
+    "jours": 100
+  },
+  "18_etl_dates_et_cles.csv": {
+    "detail": [
+      [
+        2,
+        "CELL_001",
+        "2026-11-01 08:00",
+        "chargée (date avec heure HH:MM)"
+      ],
+      [
+        3,
+        "CELL_001",
+        "2026-11-01 14:30:00",
+        "chargée (date avec heure HH:MM:SS)"
+      ],
+      [
+        4,
+        "CELL_001",
+        "01/11/2026 20:00",
+        "chargée, corrigée (JJ/MM/AAAA HH:MM, convertie en 2026-11-01 20:00)"
+      ],
+      [
+        5,
+        "CELL_001",
+        "2026-11-02",
+        "doublon supprimé (même clé que la ligne 7, valeurs différentes : la dernière est gardée)"
+      ],
+      [
+        6,
+        "CELL_002",
+        "2026-11-02",
+        "chargée"
+      ],
+      [
+        7,
+        "CELL_001",
+        "2026-11-02",
+        "chargée (remplace la ligne 5 : dernière du fichier)"
+      ],
+      [
+        8,
+        "CELL_002",
+        "2027-06-15",
+        "rejetée (DATE_INVALIDE : date future)"
+      ],
+      [
+        9,
+        "CELL_002",
+        "2026-11-03",
+        "rejetée (TROP_DE_VIDES : 3 KPI vides sur 5)"
+      ],
+      [
+        10,
+        "CELL_002",
+        "2026-11-04",
+        "chargée, incomplète (2 KPI vides : valeurs NULL)"
+      ],
+      [
+        11,
+        "CELL_002",
+        "2026-11-05",
+        "rejetée (MANQUANT_CLE : site vide)"
+      ],
+      [
+        12,
+        "CELL_002",
+        "2026-11-06",
+        "rejetée (MANQUANT_CLE : région vide)"
+      ],
+      [
+        13,
+        "CELL_002",
+        "2026/11/07",
+        "rejetée (DATE_INVALIDE : format AAAA/MM/JJ non accepté)"
+      ],
+      [
+        14,
+        "CELL_002",
+        "2026-11-08",
+        "chargée"
+      ]
+    ],
+    "lignes": 13,
+    "doublons_supprimes": 1,
+    "rejetees": 5,
+    "chargees": 7,
+    "corrigees": 1,
+    "lignes_incompletes": 1,
+    "statut": "Partiel"
+  },
+  "19_etl_unites_et_bornes.csv": {
+    "detail": [
+      [
+        2,
+        "CELL_001",
+        "2026-11-01",
+        "chargée, corrigée (debit = 5,2 Mbit/s)"
+      ],
+      [
+        3,
+        "CELL_002",
+        "2026-11-01",
+        "chargée, corrigée (debit = 30 Mbit/s)"
+      ],
+      [
+        4,
+        "CELL_003",
+        "2026-11-01",
+        "chargée, corrigée (latence = 45 ms)"
+      ],
+      [
+        5,
+        "CELL_004",
+        "2026-11-01",
+        "chargée, corrigée (trafic = 300 Go)"
+      ],
+      [
+        6,
+        "CELL_005",
+        "2026-11-01",
+        "chargée, corrigée (trafic = 307,2 Go)"
+      ],
+      [
+        7,
+        "CELL_006",
+        "2026-11-01",
+        "chargée, corrigée (taux_coupure = 1,2 ; disponibilite = 99,9)"
+      ],
+      [
+        8,
+        "CELL_007",
+        "2026-11-01",
+        "chargée (5 000 ms = borne haute valide)"
+      ],
+      [
+        9,
+        "CELL_008",
+        "2026-11-01",
+        "rejetée (VALEUR_INVALIDE : latence > 5 000 ms)"
+      ],
+      [
+        10,
+        "CELL_009",
+        "2026-11-01",
+        "chargée (10 000 Mbit/s = borne haute valide)"
+      ],
+      [
+        11,
+        "CELL_010",
+        "2026-11-01",
+        "rejetée (VALEUR_INVALIDE : débit > 10 000 Mbit/s)"
+      ],
+      [
+        12,
+        "CELL_011",
+        "2026-11-01",
+        "rejetée (VALEUR_INVALIDE : valeur non numérique)"
+      ],
+      [
+        13,
+        "CELL_012",
+        "2026-11-01",
+        "chargée"
+      ]
+    ],
+    "lignes": 12,
+    "doublons_supprimes": 0,
+    "rejetees": 3,
+    "chargees": 9,
+    "corrigees": 6,
+    "statut": "Partiel"
+  },
+  "20_etl_site_incoherent.csv": {
+    "detail": [
+      [
+        2,
+        "CELL_001",
+        "2026-11-11",
+        "rejetée (SITE_INCOHERENT : CELL_001 appartient à Site_Tanger_01)"
+      ],
+      [
+        3,
+        "CELL_002",
+        "2026-11-11",
+        "chargée"
+      ],
+      [
+        4,
+        "CELL_006",
+        "2026-11-11",
+        "chargée (nouvelle cellule créée dans le référentiel)"
+      ]
+    ],
+    "precondition": "importer 01 d'abord",
+    "lignes": 3,
+    "rejetees": 1,
+    "chargees": 2,
+    "statut": "Partiel"
+  },
+  "21_etl_mise_a_jour.csv": {
+    "detail": [
+      [
+        2,
+        "CELL_001",
+        "2026-11-10",
+        "ignorée (identique à la base)"
+      ],
+      [
+        3,
+        "CELL_002",
+        "2026-11-10",
+        "ignorée (identique à la base)"
+      ],
+      [
+        4,
+        "CELL_003",
+        "2026-11-10",
+        "ignorée (identique à la base)"
+      ],
+      [
+        5,
+        "CELL_004",
+        "2026-11-10",
+        "ignorée (identique à la base)"
+      ],
+      [
+        6,
+        "CELL_005",
+        "2026-11-10",
+        "ignorée (identique à la base)"
+      ],
+      [
+        7,
+        "CELL_001",
+        "2026-11-09",
+        "remplace la valeur en base (ancienne valeur tracée dans le journal)"
+      ],
+      [
+        8,
+        "CELL_002",
+        "2026-11-09",
+        "remplace la valeur en base (ancienne valeur tracée dans le journal)"
+      ],
+      [
+        9,
+        "CELL_003",
+        "2026-11-09",
+        "remplace la valeur en base (ancienne valeur tracée dans le journal)"
+      ],
+      [
+        10,
+        "CELL_004",
+        "2026-11-09",
+        "remplace la valeur en base (ancienne valeur tracée dans le journal)"
+      ],
+      [
+        11,
+        "CELL_005",
+        "2026-11-09",
+        "remplace la valeur en base (ancienne valeur tracée dans le journal)"
+      ],
+      [
+        12,
+        "CELL_001",
+        "2026-11-11",
+        "chargée (nouvelle observation)"
+      ],
+      [
+        13,
+        "CELL_002",
+        "2026-11-11",
+        "chargée (nouvelle observation)"
+      ],
+      [
+        14,
+        "CELL_003",
+        "2026-11-11",
+        "chargée (nouvelle observation)"
+      ],
+      [
+        15,
+        "CELL_004",
+        "2026-11-11",
+        "chargée (nouvelle observation)"
+      ],
+      [
+        16,
+        "CELL_005",
+        "2026-11-11",
+        "chargée (nouvelle observation)"
+      ]
+    ],
+    "precondition": "importer 01 d'abord",
+    "lignes": 15,
+    "ignorees": 5,
+    "remplacees": 5,
+    "nouvelles": 5,
+    "rejetees": 0,
+    "mesures_en_base_apres": 55,
+    "statut": "Réussi"
+  }
+}

@@ -21,5 +21,78 @@ Projet Agile, Génie Informatique, ENSA Tanger. Encadrant : Pr. Hassan BADIR.
 ## Installation
 À compléter au fil du Sprint 1 (Oracle avec Docker, back-end, front-end).
 
+## Fonctionnalités
+
+Planning : Sprint 1 du 10 au 16 décembre 2026, Sprint 2 du 17 au 23 décembre, finalisation du 24 au 26 décembre.
+
+| Module | Description | Sprint | État |
+| --- | --- | --- | --- |
+| M1 : Authentification | Connexion, rôles (analyste, responsable, administrateur), gestion des comptes | 1 | ⬜ À faire |
+| M2 : Import / export | Import CSV avec vérification du format, historique des imports, export CSV | 1 et 2 | ⬜ À faire |
+| M3 : ETL | Nettoyage, normalisation, chargement, rapport de qualité | 1 | ⬜ À faire |
+| M4 : Tableau de bord | KPI, filtres (période, région, site, cellule), évolution, classement des cellules | 2 | ⬜ À faire |
+| M5 : Anomalies | Seuils configurables, écart à l'historique, gravité | 2 | ⬜ À faire |
+| M6 : Recommandations | Cause probable, action proposée, suivi du statut | 2 | ⬜ À faire |
+| Bonus : IA | Détection d'anomalies par apprentissage automatique | Finalisation | ⬜ Si le temps le permet |
+
+<!-- Mettre à jour la colonne État à chaque fin de sprint : ⬜ À faire, 🟡 En cours, ✅ Terminé -->
+
+## Fonctionnement général
+
+La donnée suit un chemin unique, du fichier importé jusqu'à la recommandation :
+
+1. Import du fichier CSV, avec vérification du format.
+2. ETL : nettoyage, normalisation et rapport de qualité.
+3. Chargement dans la base Oracle.
+4. Analyse et tableau de bord.
+5. Détection des anomalies.
+6. Recommandations d'action.
+
+## Données de test
+
+Le projet n'utilise pas de données réelles d'opérateur. Les données sont synthétiques, calées sur des valeurs publiées pour les réseaux mobiles marocains (débit, latence) et sur des seuils courants (taux de coupure, disponibilité).
+
+Format attendu : UTF-8, séparateur `;`, point décimal, dates `AAAA-MM-JJ`, 9 colonnes :
+
+| Colonne | Unité |
+| --- | --- |
+| `date` | AAAA-MM-JJ |
+| `cellule`, `site`, `region` | texte |
+| `trafic` | Go par jour |
+| `taux_coupure` | % |
+| `debit` | Mbit/s |
+| `latence` | ms |
+| `disponibilite` | % |
+
+Les fichiers sont dans `data/NetAdvisor_scenarios_test/` :
+
+| Fichier | Contenu |
+| --- | --- |
+| `01_…csv` à `21_…csv` | Scénarios de test numérotés : import, ETL, anomalies, tableau de bord, performance |
+| `GUIDE_SCENARIOS.md` | Résultat attendu de chaque scénario, avec les règles de gestion appliquées |
+| `resultats_attendus.json` | Résultats attendus, pour les tests automatiques |
+| `verifier_scenarios.py` | Recalcule les résultats attendus à partir des CSV et les compare à `resultats_attendus.json` |
+| `generer_scenarios.py` | Régénère tous les fichiers ; l'option `--gros-fichier` crée le fichier 22 (plus de 20 Mo, non versionné) |
+| `exemple_kpi_reseau.csv` | 52 lignes avec des erreurs et anomalies connues, pour les tests rapides (détail dans `erreurs_et_anomalies.txt`) |
+
+## Tests
+
+Le plan de tests décrit les modules à tester, les types de tests, tous les cas de test et le workflow d'un test.
+
+Pour écrire un test :
+
+1. Partir d'un cas de test du plan (ex. `CT-M3-01`) et de son fichier de scénario.
+2. Nommer le test avec l'identifiant du cas : `test_CT_M3_01_rapport_qualite`.
+3. Lire le résultat attendu dans `resultats_attendus.json`, sans l'écrire en dur dans le test.
+
+## Documentation
+
+| Document | Contenu |
+| --- | --- |
+| Cahier des charges | Contexte, besoins, périmètre, planning |
+| Definition of Done | Critères pour qu'une tâche soit terminée |
+| Plan de tests | Modules, types de tests, cas de test, workflow, suivi des bugs |
+| Guide des scénarios | Résultat attendu de chaque fichier de test |
+
 ## Collaboration
 Voir CONTRIBUTING.md.
