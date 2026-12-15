@@ -16,6 +16,20 @@ COLONNES_OBLIGATOIRES = [
     "disponibilite_pct",
 ]
 
+# Noms de l'en-tête officiel (RG-IMP-02) -> noms utilisés par l'ETL et la base.
+# Les deux écritures sont acceptées dans un fichier.
+NOMS_FICHIER = {
+    "date": "date_mesure",
+    "cellule": "code_cellule",
+    "site": "code_site",
+    "region": "nom_region",
+    "trafic": "trafic_go",
+    "taux_coupure": "taux_coupure_pct",
+    "debit": "debit_mbps",
+    "latence": "latence_ms",
+    "disponibilite": "disponibilite_pct",
+}
+
 
 class FormatFichierInvalide(Exception):
     """Le fichier ne peut pas être lu comme un CSV de mesures (import refusé)."""
@@ -30,13 +44,20 @@ def lire_csv(chemin: str | Path) -> tuple[pd.DataFrame, dict]:
     - Le rapport contient nb_lignes_lues et colonnes_ignorees.
     """
     try:
-        df = pd.read_csv(chemin, sep=";", encoding="utf-8-sig", dtype=str)
+        # Seule une case vide est manquante : « N/A » doit rester un texte, rejeté ensuite (RG-ETL-08)
+        df = pd.read_csv(
+            chemin, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False, na_values=[""]
+        )
     except UnicodeDecodeError as erreur:
         raise FormatFichierInvalide("Le fichier n'est pas encodé en UTF-8.") from erreur
     except pd.errors.EmptyDataError as erreur:
         raise FormatFichierInvalide("Le fichier est vide.") from erreur
 
     df.columns = [str(nom).strip().lower() for nom in df.columns]
+
+    df = df.rename(columns={
+        officiel: interne for officiel, interne in NOMS_FICHIER.items() if interne not in df.columns
+    })
 
     absentes = [nom for nom in COLONNES_OBLIGATOIRES if nom not in df.columns]
     if absentes:

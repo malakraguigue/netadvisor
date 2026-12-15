@@ -11,8 +11,8 @@ Règles appliquées (critères de la user story) :
 - un indicateur vide (trafic, taux de coupure, débit, latence, disponibilité) est gardé vide
   (NULL en base) et compté dans nb_valeurs_manquantes.
 
-En attente des règles RG-ETL : le remplacement éventuel d'un indicateur vide (et donc les
-lignes corrigées, nb_lignes_corrigees vaut 0 pour l'instant).
+Les lignes invalides (dates, bornes, unités) sont écartées avant, par valider() (US-14), qui
+signale aussi les lignes corrigées : nb_lignes_corrigees est complété par le pipeline.
 """
 import pandas as pd
 
@@ -33,7 +33,7 @@ TAILLE_CONTENU_BRUT = 2000
 TAILLE_MOTIF = 200
 
 
-def _texte_nettoye(serie: pd.Series) -> pd.Series:
+def texte_nettoye(serie: pd.Series) -> pd.Series:
     """Enlève les espaces autour des valeurs ; une valeur vide ou faite d'espaces devient manquante."""
     texte = serie.astype("string").str.strip()
     return texte.mask(texte == "")
@@ -41,9 +41,21 @@ def _texte_nettoye(serie: pd.Series) -> pd.Series:
 
 def _motif(absents: list[str]) -> str:
     noms = ", ".join(CHAMPS_OBLIGATOIRES[nom] for nom in absents)
-    if len(absents) == 1:
-        return f"Champ obligatoire absent : {noms}"
-    return f"Champs obligatoires absents : {noms}"
+    return f"MANQUANT_CLE : {noms}"
+
+
+def creer_rejets(df: pd.DataFrame, motifs: pd.Series) -> list[dict]:
+    """Lignes rejetées prêtes pour REJET_LIGNE, avec leur contenu d'origine (motifs : index -> motif)."""
+    lignes = df.loc[motifs.index]
+    contenus = lignes[COLONNES_OBLIGATOIRES].astype("string").fillna("").to_numpy().tolist()
+    return [
+        {
+            "numero_ligne": int(numero),
+            "contenu_brut": ";".join(contenu)[:TAILLE_CONTENU_BRUT],
+            "motif": motif[:TAILLE_MOTIF],
+        }
+        for numero, contenu, motif in zip(lignes["numero_ligne"], contenus, motifs, strict=True)
+    ]
 
 
 def nettoyer(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
@@ -56,21 +68,20 @@ def nettoyer(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
     """
     lignes = df.copy()
     for nom in COLONNES_OBLIGATOIRES:
-        lignes[nom] = _texte_nettoye(lignes[nom])
+        lignes[nom] = texte_nettoye(lignes[nom])
 
     # 1. Rejet des lignes sans date, cellule, site ou région
     absents = lignes[list(CHAMPS_OBLIGATOIRES)].isna()
     a_rejeter = absents.any(axis=1)
 
-    brut = df.loc[a_rejeter, COLONNES_OBLIGATOIRES].astype("string").fillna("")
-    rejets = [
+    motifs = pd.Series(
         {
-            "numero_ligne": int(lignes.at[index, "numero_ligne"]),
-            "contenu_brut": ";".join(brut.loc[index])[:TAILLE_CONTENU_BRUT],
-            "motif": _motif([nom for nom in CHAMPS_OBLIGATOIRES if absents.at[index, nom]])[:TAILLE_MOTIF],
-        }
-        for index in lignes.index[a_rejeter]
-    ]
+            index: _motif([nom for nom in CHAMPS_OBLIGATOIRES if absents.at[index, nom]])
+            for index in lignes.index[a_rejeter]
+        },
+        dtype="object",
+    )
+    rejets = creer_rejets(df, motifs)
 
     # 2. Doublons : même cellule et même date, on garde la première ligne du fichier
     valides = lignes[~a_rejeter]
