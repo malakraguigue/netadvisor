@@ -1,0 +1,16 @@
+services:
+  oracle:
+    image: container-registry.oracle.com/database/free@sha256:COLLE_ICI
+    container_name: netadvisor-oracle
+    ports:
+      - "${ORACLE_PORT:-1521}:1521"
+    environment:
+      ORACLE_PWD: ${ORACLE_PWD}
+      NETADVISOR_OWNER_PASSWORD: ${NETADVISOR_OWNER_PASSWORD}
+      NETADVISOR_APP_PASSWORD: ${NETADVISOR_APP_PASSWORD}
+      NETADVISOR_LECTURE_PASSWORD: ${NETADVISOR_LECTURE_PASSWORD}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./database/init:/opt/oracle/scripts/setup
+volumes:
+  oracle-data:
