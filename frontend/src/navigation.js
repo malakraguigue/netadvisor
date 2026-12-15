@@ -6,8 +6,6 @@ import {
   IconeTableauDeBord,
 } from './components/icons'
 
-export const CLE_ROLE = 'netadvisor_role'
-
 // Entrées du menu, dans l'ordre du prototype.
 // « aussi » : autres pages qui allument la même entrée du menu.
 // Le filtrage selon le rôle sera ajouté par US-02.
@@ -19,35 +17,37 @@ export const entreesMenu = [
   { chemin: '/administration', libelle: 'Administration', Icone: IconeAdministration, aussi: ['/utilisateurs'] },
 ]
 
-// Rôles : libellé du bouton, page d'arrivée et profil affiché dans le menu
+// Rôles : page d'arrivée après la connexion et couleurs de l'avatar dans le menu.
+// Les clés correspondent aux codes de la table ROLE (ANALYSTE, RESPONSABLE, ADMIN).
 export const roles = {
-  analyste: {
-    bouton: 'Analyste',
+  ANALYSTE: {
     accueil: '/tableau-de-bord',
-    destination: 'le tableau de bord',
     nom: 'Analyste réseau',
-    initiales: 'AR',
     fond: '#8B6A9F',
     texte: '#FFFFFF',
   },
-  responsable: {
-    bouton: 'Responsable',
+  RESPONSABLE: {
     accueil: '/recommandations',
-    destination: 'le suivi des recommandations',
     nom: 'Responsable technique',
-    initiales: 'RT',
     fond: '#C4898E',
     texte: '#14213D',
   },
-  admin: {
-    bouton: 'Admin',
+  ADMIN: {
     accueil: '/administration',
-    destination: 'l’administration',
     nom: 'Administrateur',
-    initiales: 'AD',
     fond: '#3C7DC4',
     texte: '#FFFFFF',
   },
 }
 
-export const accueilParRole = Object.fromEntries(Object.entries(roles).map(([k, r]) => [k, r.accueil]))
+// Page d'arrivée du rôle (tableau de bord si le rôle est inconnu)
+export const accueilDuRole = (code) => (roles[code] ?? roles.ANALYSTE).accueil
+
+// Initiales affichées dans l'avatar : « Dounia Khayar » → « DK »
+export const initiales = (nomComplet = '') =>
+  nomComplet
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((mot) => mot[0].toUpperCase())
+    .join('') || '?'
