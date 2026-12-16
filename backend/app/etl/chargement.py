@@ -18,6 +18,14 @@ def enregistrer_rejets(connexion: Connection, id_import: int, rejets: list[dict]
     return len(rejets)
 
 
+def sites_des_cellules(connexion: Connection) -> dict[str, str]:
+    """Site de chaque cellule du référentiel : {code_cellule: code_site}."""
+    lignes = connexion.execute(text(
+        f"SELECT c.code_cellule, s.code_site FROM {SCHEMA}.cellule c JOIN {SCHEMA}.site s ON s.id_site = c.id_site"
+    ))
+    return {code_cellule: code_site for code_cellule, code_site in lignes}
+
+
 def fusionner_staging(connexion: Connection, id_import: int) -> None:
     """Appelle la procédure PL/SQL qui fusionne le staging de l'import dans MESURE_KPI."""
     connexion.execute(text(f"BEGIN {SCHEMA}.fusionner_staging(:id_import); END;"), {"id_import": id_import})

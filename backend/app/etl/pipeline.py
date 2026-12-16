@@ -1,8 +1,9 @@
 """Enchaînement de l'ETL pour un import déjà créé par l'API (statut EN_COURS).
 
 1. EXTRACT : lecture du CSV. Format invalide : statut REFUSE, rien n'est chargé.
-2. TRANSFORM : doublons, valeurs manquantes, lignes rejetées.
+2. TRANSFORM : conversion des formats, lignes invalides, doublons, valeurs manquantes.
 3. Rejets enregistrés dans REJET_LIGNE, dans une transaction à part (gardés même si la suite échoue).
+   Plus de 50 % de lignes rejetées : statut ECHEC, rien n'est chargé (RG-IMP-06).
 4. Une seule transaction : STG_KPI, fusion dans MESURE_KPI, statut REUSSI ou PARTIEL, puis COMMIT.
 5. Erreur pendant le chargement : ROLLBACK de toute l'étape 4, puis statut ECHEC avec un message.
 """
@@ -18,11 +19,23 @@ from app.etl.chargement import (
     fusionner_staging,
     message_echec,
     mettre_a_jour_import,
+    sites_des_cellules,
     statut_final,
 )
 from app.etl.lecture import FormatFichierInvalide, lire_csv
 from app.etl.nettoyage import nettoyer
 from app.etl.staging import charger_staging
+from app.etl.validation import trop_de_rejets, valider
+
+
+def transformer(df: pd.DataFrame, sites_connus: dict[str, str]) -> tuple[pd.DataFrame, list[dict], dict]:
+    """Étape TRANSFORM complète : renvoie (lignes propres, rejets, compteurs)."""
+    valides, rejets_invalides, corrigees = valider(df, sites_connus)
+    propres, rejets_cle, rapport = nettoyer(valides)
+    rejets = sorted(rejets_invalides + rejets_cle, key=lambda rejet: rejet["numero_ligne"])
+    rapport["nb_lignes_rejetees"] = len(rejets)
+    rapport["nb_lignes_corrigees"] = int(propres["numero_ligne"].isin(corrigees).sum())
+    return propres, rejets, rapport
 
 
 def executer_etl(moteur: Engine, id_import: int, chemin: str | Path) -> dict:
@@ -43,13 +56,29 @@ def executer_etl(moteur: Engine, id_import: int, chemin: str | Path) -> dict:
 
     try:
         # 2. TRANSFORM
-        # (l'uniformisation des formats et la validation des valeurs viendront s'ajouter ici)
-        propres, rejets, rapport_nettoyage = nettoyer(df)
-        compteurs.update(rapport_nettoyage)
+        with moteur.connect() as connexion:
+            sites_connus = sites_des_cellules(connexion)
+        propres, rejets, rapport_transformation = transformer(df, sites_connus)
+        compteurs.update(rapport_transformation)
 
         # 3. Rejets : transaction à part, validée tout de suite
         with moteur.begin() as connexion:
             enregistrer_rejets(connexion, id_import, rejets)
+
+        if trop_de_rejets(compteurs["nb_lignes_rejetees"], compteurs["nb_lignes_lues"]):
+            message = (
+                f"Import échoué : {compteurs['nb_lignes_rejetees']} lignes rejetées sur "
+                f"{compteurs['nb_lignes_lues']}, soit plus de 50 %. Aucune mesure de ce fichier n'a été "
+                "enregistrée et les données déjà présentes sont inchangées."
+            )
+            with moteur.begin() as connexion:
+                mettre_a_jour_import(
+                    connexion, id_import, "ECHEC", nb_lignes_chargees=0, message_erreur=message, **compteurs
+                )
+            return {
+                "id_import": id_import, "statut": "ECHEC", "nb_lignes_chargees": 0,
+                "message_erreur": message, **compteurs,
+            }
 
         # 4. Chargement : une seule transaction (COMMIT à la fin, ROLLBACK si une erreur survient)
         statut = statut_final(compteurs["nb_lignes_rejetees"])
