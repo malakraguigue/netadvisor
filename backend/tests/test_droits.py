@@ -1,0 +1,117 @@
+"""Tests de l'accès selon le rôle (US-02), avec de vrais jetons JWT et sans base."""
+
+from contextlib import contextmanager
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth.jetons import creer_jeton
+from app.base_de_donnees import get_moteur
+from app.core.config import get_settings
+from app.main import app
+from app.securite.matrice import DROITS, peut
+
+SECRET = "secret-de-test-0123456789abcdef0123456789abcdef"
+ROLES = ("ANALYSTE", "RESPONSABLE", "ADMIN")
+# Seules routes accessibles sans jeton
+PUBLIQUES = {("POST", "/auth/login"), ("GET", "/health")}
+
+CSV = b"date_mesure;code_cellule\n"
+NOUVEAU_COMPTE = {
+    "nom_complet": "Test",
+    "nom_utilisateur": "test",
+    "mot_de_passe": "Reseau2026",
+    "role": "ANALYSTE",
+}
+
+
+class FauxMoteur:
+    """Moteur sans base : une route autorisée échoue plus loin (500), ce qui suffit ici."""
+
+    @contextmanager
+    def begin(self):
+        yield None
+
+    @contextmanager
+    def connect(self):
+        yield None
+
+
+@pytest.fixture(autouse=True)
+def environnement(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
+    get_settings.cache_clear()
+    app.dependency_overrides[get_moteur] = FauxMoteur
+    yield
+    app.dependency_overrides.clear()
+    get_settings.cache_clear()
+
+
+client = TestClient(app, raise_server_exceptions=False)
+
+
+def entetes(role):
+    return {"Authorization": f"Bearer {creer_jeton(1, 'test', role)}"}
+
+
+def appeler(methode, chemin, role=None):
+    options = {"headers": entetes(role) if role else {}}
+    if (methode, chemin) == ("POST", "/imports"):
+        options["files"] = {"fichier": ("kpi.csv", CSV, "text/csv")}
+    elif (methode, chemin) == ("POST", "/utilisateurs"):
+        options["json"] = NOUVEAU_COMPTE
+    return client.request(methode, chemin, **options)
+
+
+def routes_de_l_api():
+    """Toutes les routes de l'API, lues dans sa documentation OpenAPI (identifiant : 1)."""
+    for chemin, operations in app.openapi()["paths"].items():
+        for methode in operations:
+            yield methode.upper(), chemin.replace("{id_import}", "1")
+
+
+@pytest.mark.parametrize(("methode", "chemin"), sorted(set(routes_de_l_api())))
+# Garde-fou : une route ajoutée plus tard sans contrôle d'accès fera échouer ce test
+def test_toute_route_non_publique_exige_un_jeton(methode, chemin):
+    assert "{" not in chemin, f"identifiant d'exemple à ajouter pour {chemin}"
+    if (methode, chemin) in PUBLIQUES:
+        pytest.skip("route publique")
+    assert appeler(methode, chemin).status_code == 401
+
+
+# (méthode, chemin, rôles autorisés) pour les routes qui existent aujourd'hui
+ACCES = [
+    ("GET", "/utilisateurs", {"ADMIN"}),
+    ("POST", "/utilisateurs", {"ADMIN"}),
+    ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
+]
+
+
+@pytest.mark.parametrize(("methode", "chemin", "autorises"), ACCES)
+@pytest.mark.parametrize("role", ROLES)
+def test_acces_selon_le_role(methode, chemin, autorises, role):
+    code = appeler(methode, chemin, role).status_code
+    if role in autorises:
+        assert code not in (401, 403), f"{role} devrait accéder à {methode} {chemin}"
+    else:
+        assert code == 403, f"{role} ne devrait pas accéder à {methode} {chemin}"
+
+
+# Historique et rapports de qualité : routes de l'équipe (imports/routes.py), encore ouvertes à
+# tout utilisateur connecté. Changement demandé à l'équipe ; ces tests passeront après.
+@pytest.mark.xfail(strict=True, reason="en attente : rôle à ajouter dans imports/routes.py")
+@pytest.mark.parametrize("chemin", ["/imports", "/imports/1/rapport", "/imports/1/rapport.csv"])
+def test_historique_des_imports_refuse_au_responsable(chemin):
+    assert appeler("GET", chemin, "RESPONSABLE").status_code == 403
+
+
+def test_jeton_avec_role_inconnu_refuse():
+    assert appeler("POST", "/imports", "INVITE").status_code == 403
+
+
+def test_criteres_du_ticket_dans_la_matrice():
+    assert not peut("ANALYSTE", "administration")  # pas de gestion des comptes
+    assert not peut("RESPONSABLE", "imports")
+    assert not peut("RESPONSABLE", "administration")
+    assert all(peut("ADMIN", fonction) for fonction in DROITS)

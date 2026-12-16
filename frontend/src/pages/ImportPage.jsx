@@ -4,11 +4,10 @@ import { envoyerFichier, lireProgression } from '../api/envoiImport.js'
 import { lireRapport } from '../api/imports.js'
 import { EnTetePage, Pastille } from '../components/commun'
 import { IconeAttention, IconeFichier, IconeImport, IconeValide } from '../components/icons'
+import { peut } from '../droits'
 import { lireSession } from '../session'
 import { COLONNES_CSV, formaterTaille, verifierFichier } from '../utils/fichierCsv'
 
-// US-06 : seuls l'analyste et l'administrateur importent (l'API le vérifie aussi)
-const ROLES_IMPORT = ['ANALYSTE', 'ADMIN']
 const INTERVALLE_SUIVI_MS = 1000
 
 // Étapes de l'ETL, dans l'ordre où l'API les signale (GET /imports/{id}/progression).
@@ -111,7 +110,8 @@ export default function ImportPage() {
     }
   }, [phase, idImport])
 
-  if (role && !ROLES_IMPORT.includes(role)) {
+  // US-06 / US-02 : seuls l'analyste et l'administrateur importent (l'API le vérifie aussi)
+  if (role && !peut(role, 'imports')) {
     return (
       <>
         <EnTetePage titre="Import des données" sousTitre="Import des fichiers CSV de KPI réseau." />

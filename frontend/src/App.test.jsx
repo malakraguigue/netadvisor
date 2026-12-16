@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
 import ModeProvider from './mode/ModeProvider'
@@ -22,6 +22,7 @@ const fauxJeton = (role, minutes = 30) => {
 }
 
 const utilisateurs = {
+  ADMIN: { id_utilisateur: 1, nom_utilisateur: 'admin', nom_complet: 'Administrateur', role: 'ADMIN' },
   ANALYSTE: { id_utilisateur: 2, nom_utilisateur: 'dkhayar', nom_complet: 'Dounia Khayar', role: 'ANALYSTE' },
   RESPONSABLE: { id_utilisateur: 3, nom_utilisateur: 'mraguigue', nom_complet: 'Malak Raguigue', role: 'RESPONSABLE' },
 }
@@ -112,12 +113,9 @@ describe('Connexion (US-01)', () => {
 describe('Écrans du prototype (connecté)', () => {
   beforeEach(() => connecte())
 
-  it('affiche le menu avec les cinq entrées et le nom du compte', () => {
+  it('affiche le nom du compte dans le menu', () => {
     afficher('/tableau-de-bord')
     const menu = screen.getByRole('navigation', { name: 'Menu principal' })
-    for (const libelle of ['Tableau de bord', 'Import et export', 'Anomalies', 'Recommandations', 'Administration']) {
-      expect(menu).toHaveTextContent(libelle)
-    }
     expect(menu).toHaveTextContent('Dounia Khayar')
     expect(menu).toHaveTextContent('DK')
   })
@@ -133,5 +131,54 @@ describe('Écrans du prototype (connecté)', () => {
     afficher('/anomalies')
     fireEvent.click(screen.getByRole('button', { name: 'Faibles · 12' }))
     expect(screen.getAllByRole('button', { name: /Voir le détail/ })).toHaveLength(1)
+  })
+})
+
+describe('Accès selon le rôle (US-02)', () => {
+  const entreesDuMenu = () =>
+    within(screen.getByRole('navigation', { name: 'Menu principal' }))
+      .getAllByRole('link')
+      .map((lien) => lien.textContent.replace(/\d+$/, '').trim())
+      .filter((texte) => texte && texte !== 'netadvisor')
+
+  it('montre tout le menu à l’administrateur', () => {
+    connecte('ADMIN')
+    afficher('/administration')
+    expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Import et export', 'Anomalies', 'Recommandations', 'Administration'])
+  })
+
+  it('cache l’administration à l’analyste', () => {
+    connecte('ANALYSTE')
+    afficher('/tableau-de-bord')
+    expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Import et export', 'Anomalies', 'Recommandations'])
+  })
+
+  it('cache l’import et l’administration au responsable', () => {
+    connecte('RESPONSABLE')
+    afficher('/recommandations')
+    expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Anomalies', 'Recommandations'])
+  })
+
+  it.each([
+    ['ANALYSTE', '/utilisateurs'],
+    ['ANALYSTE', '/administration'],
+    ['RESPONSABLE', '/import'],
+    ['RESPONSABLE', '/imports'],
+    ['RESPONSABLE', '/imports/7/rapport'],
+    ['RESPONSABLE', '/administration'],
+  ])('refuse à %s l’adresse %s tapée à la main', (role, adresse) => {
+    connecte(role)
+    afficher(adresse)
+    expect(screen.getByRole('heading', { name: 'Accès non autorisé', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Revenir à mon espace' })).toHaveAttribute(
+      'href',
+      role === 'ANALYSTE' ? '/tableau-de-bord' : '/recommandations',
+    )
+  })
+
+  it('laisse l’analyste ouvrir l’import', () => {
+    connecte('ANALYSTE')
+    afficher('/import')
+    expect(screen.getByRole('heading', { name: 'Import des données', level: 1 })).toBeInTheDocument()
   })
 })

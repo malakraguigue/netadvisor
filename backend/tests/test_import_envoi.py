@@ -136,8 +136,13 @@ def test_nom_de_fichier_sans_chemin(sim):
     assert sim.imports_crees == [("kpi.csv", 7)]
 
 
+def test_progression_refusee_au_responsable(sim):
+    connecte("RESPONSABLE")
+    assert client.get("/imports/42/progression").status_code == 403
+
+
 def test_progression_pendant_le_traitement(sim):
-    connecte("RESPONSABLE")  # tout utilisateur connecté peut suivre un import
+    connecte("ANALYSTE")
     progression.signaler(42, "nettoyage")
     try:
         reponse = client.get("/imports/42/progression")
