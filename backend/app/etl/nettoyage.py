@@ -6,8 +6,8 @@ Sortie : (lignes propres, lignes rejetées, rapport). L'entrée n'est jamais mod
 Règles appliquées (critères de la user story) :
 - une date, une cellule, un site ou une région absent entraîne le rejet de la ligne,
   avec un motif lisible (enregistré ensuite dans REJET_LIGNE) ;
-- deux lignes de même cellule et même date donnent une seule ligne (la première du fichier
-  est gardée) et le doublon est compté ;
+- deux lignes de même cellule et même date donnent une seule ligne : la dernière du fichier
+  est gardée et l'autre est comptée en doublon (RG-ETL-02, RG-ETL-03) ;
 - un indicateur vide (trafic, taux de coupure, débit, latence, disponibilité) est gardé vide
   (NULL en base) et compté dans nb_valeurs_manquantes.
 
@@ -83,9 +83,9 @@ def nettoyer(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], dict]:
     )
     rejets = creer_rejets(df, motifs)
 
-    # 2. Doublons : même cellule et même date, on garde la première ligne du fichier
+    # 2. Doublons : même cellule et même date, on garde la dernière ligne du fichier (RG-ETL-02, 03)
     valides = lignes[~a_rejeter]
-    est_doublon = valides.duplicated(subset=CLE_DOUBLON, keep="first")
+    est_doublon = valides.duplicated(subset=CLE_DOUBLON, keep="last")
     propres = valides[~est_doublon].reset_index(drop=True)
 
     # 3. Valeurs manquantes des indicateurs : gardées vides et comptées
