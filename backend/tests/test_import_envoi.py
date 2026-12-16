@@ -6,19 +6,15 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.base_de_donnees import get_moteur
+from app.etl import pipeline
 from app.etl.lecture import COLONNES_OBLIGATOIRES, lire_csv
 from app.etl.nettoyage import nettoyer
-from app.imports import depot, envoi, routes_envoi
+from app.imports import depot, envoi, progression, routes_envoi
+from app.main import app
 from app.securite.dependances import utilisateur_courant
-
-# Application de test avec seulement le routeur de l'import (il sera ajouté à app/main.py
-# après accord de l'équipe)
-app = FastAPI()
-app.include_router(routes_envoi.router)
 
 ENTETE = ";".join(COLONNES_OBLIGATOIRES)
 LIGNE = "2026-12-01 08:00;C001;S001;Tanger;78.29;1.07;40.8;29.4;97.22"
@@ -47,9 +43,11 @@ class Simulation:
         self.imports_crees.append((nom_fichier, id_utilisateur))
         return 41 + len(self.imports_crees)
 
-    def executer_etl(self, moteur, id_import, chemin):
+    def executer_etl(self, moteur, id_import, chemin, signaler=None):
         chemin = Path(chemin)
         self.etl.append({"id_import": id_import, "contenu": chemin.read_bytes(), "chemin": chemin})
+        for etape in ("lecture", "nettoyage", "chargement"):
+            signaler(etape)
         return {"id_import": id_import, "statut": "REUSSI"}
 
     def trouver_import(self, connexion, id_import):
@@ -140,8 +138,18 @@ def test_nom_de_fichier_sans_chemin(sim):
 
 def test_progression_pendant_le_traitement(sim):
     connecte("RESPONSABLE")  # tout utilisateur connecté peut suivre un import
-    reponse = client.get("/imports/42/progression")
-    assert reponse.json() == {"id_import": 42, "statut": "EN_COURS"}
+    progression.signaler(42, "nettoyage")
+    try:
+        reponse = client.get("/imports/42/progression")
+        assert reponse.json() == {"id_import": 42, "statut": "EN_COURS", "etape": "nettoyage"}
+    finally:
+        progression.terminer(42)
+
+
+def test_etape_effacee_apres_etl(sim):
+    connecte("ANALYSTE")
+    envoyer()
+    assert progression.etape(42) is None
 
 
 def test_progression_sans_connexion_refusee(sim):
@@ -152,7 +160,7 @@ def test_progression_apres_le_traitement(sim):
     connecte("ANALYSTE")
     sim.statut = "PARTIEL"
     reponse = client.get("/imports/42/progression")
-    assert reponse.json() == {"id_import": 42, "statut": "PARTIEL"}
+    assert reponse.json() == {"id_import": 42, "statut": "PARTIEL", "etape": None}
 
 
 def test_erreur_inattendue_passe_l_import_en_echec(monkeypatch, tmp_path):
@@ -171,6 +179,16 @@ def test_erreur_inattendue_passe_l_import_en_echec(monkeypatch, tmp_path):
     envoi.traiter_import(FauxMoteur(), 5, chemin)
     assert statuts == ["ECHEC"]
     assert not chemin.exists()
+
+
+def test_pipeline_signale_les_etapes(monkeypatch, tmp_path):
+    etapes = []
+    fichier = tmp_path / "mauvais.csv"
+    fichier.write_text("pas;les;bonnes;colonnes\n", encoding="utf-8")
+    monkeypatch.setattr(pipeline, "mettre_a_jour_import", lambda *a, **k: None)
+    resultat = pipeline.executer_etl(FauxMoteur(), 1, fichier, signaler=etapes.append)
+    assert resultat["statut"] == "REFUSE"
+    assert etapes == ["lecture"]  # fichier refusé dès la lecture
 
 
 def test_lecture_et_nettoyage_de_50000_lignes_en_moins_d_une_minute(tmp_path):

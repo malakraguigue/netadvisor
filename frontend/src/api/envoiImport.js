@@ -36,5 +36,5 @@ export async function envoyerFichier(fichier) {
   throw new ErreurApi(reponse.status, message)
 }
 
-// GET /imports/{id}/progression : { id_import, statut }
+// GET /imports/{id}/progression : { id_import, statut, etape } (etape : lecture, nettoyage, chargement)
 export const lireProgression = (idImport) => requete(`/imports/${idImport}/progression`)

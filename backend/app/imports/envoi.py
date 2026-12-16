@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 
 from app.etl.chargement import TAILLE_MESSAGE, mettre_a_jour_import
 from app.etl.pipeline import executer_etl
+from app.imports import progression
 
 TAILLE_MAX_OCTETS = 50 * 1024 * 1024  # 50 Mo
 TAILLE_NOM_FICHIER = 255  # IMPORT_FICHIER.NOM_FICHIER
@@ -59,7 +60,9 @@ def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
     inattendue (par exemple la base devenue injoignable), pour ne pas laisser l'import EN_COURS.
     """
     try:
-        executer_etl(moteur, id_import, chemin)
+        executer_etl(
+            moteur, id_import, chemin, signaler=lambda etape: progression.signaler(id_import, etape)
+        )
     except Exception as erreur:
         try:
             with moteur.begin() as connexion:
@@ -68,4 +71,5 @@ def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
         except Exception:
             pass  # base injoignable : l'import reste EN_COURS, visible dans l'historique
     finally:
+        progression.terminer(id_import)
         chemin.unlink(missing_ok=True)

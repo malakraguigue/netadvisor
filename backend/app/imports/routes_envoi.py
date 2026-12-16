@@ -3,8 +3,7 @@
 - POST /imports : analyste et administrateur ; l'ETL tourne en tâche de fond.
 - GET /imports/{id}/progression : tout utilisateur connecté.
 
-Ce routeur est à part du routeur de l'historique (routes.py) ; il doit être ajouté
-dans app/main.py (app.include_router).
+Ce routeur est à part du routeur de l'historique (routes.py) ; il est enregistré dans app/main.py.
 """
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
@@ -13,7 +12,7 @@ from sqlalchemy import Engine
 
 from app.base_de_donnees import get_moteur
 from app.etl.staging import creer_import
-from app.imports import depot, envoi
+from app.imports import depot, envoi, progression
 from app.securite.dependances import utilisateur_courant
 from app.securite.roles import exiger_roles
 
@@ -31,6 +30,7 @@ class ImportLance(BaseModel):
 class Progression(BaseModel):
     id_import: int
     statut: str
+    etape: str | None = None  # lecture, nettoyage, chargement (pendant EN_COURS)
 
 
 @router.post("", response_model=ImportLance, status_code=status.HTTP_202_ACCEPTED)
@@ -72,9 +72,14 @@ def importer(
     dependencies=[Depends(utilisateur_courant)],
 )
 def suivre(id_import: int, moteur: Engine = Depends(get_moteur)) -> dict:
-    """Statut de l'import : EN_COURS pendant l'ETL, puis REUSSI, PARTIEL, REFUSE ou ECHEC."""
+    """Statut de l'import (EN_COURS, puis REUSSI, PARTIEL, REFUSE ou ECHEC) et étape en cours."""
     with moteur.connect() as connexion:
         ligne = depot.trouver_import(connexion, id_import)
     if ligne is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Import introuvable.")
-    return {"id_import": id_import, "statut": ligne["statut"]}
+    en_cours = ligne["statut"] == "EN_COURS"
+    return {
+        "id_import": id_import,
+        "statut": ligne["statut"],
+        "etape": progression.etape(id_import) if en_cours else None,
+    }

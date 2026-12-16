@@ -11,8 +11,8 @@ import { COLONNES_CSV, formaterTaille, verifierFichier } from '../utils/fichierC
 const ROLES_IMPORT = ['ANALYSTE', 'ADMIN']
 const INTERVALLE_SUIVI_MS = 1000
 
-// Étapes de l'ETL. L'API ne signale pas encore l'étape en cours (demande en attente
-// auprès de l'équipe) : pendant le traitement, les trois étapes sont affichées « en cours ».
+// Étapes de l'ETL, dans l'ordre où l'API les signale (GET /imports/{id}/progression).
+// Tant que l'API n'a pas encore signalé d'étape, les trois sont affichées « en cours ».
 const etapesEtl = [
   { cle: 'lecture', marque: 'E', nom: 'Extract', desc: 'Lecture du fichier' },
   { cle: 'nettoyage', marque: 'T', nom: 'Transform', desc: 'Nettoyage et contrôle des valeurs' },

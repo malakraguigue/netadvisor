@@ -65,8 +65,8 @@ describe('Import d’un fichier CSV (US-06)', () => {
     connecte('ANALYSTE')
     const envoi = vi.spyOn(envoiApi, 'envoyerFichier').mockResolvedValue({ id_import: 42, statut: 'EN_COURS' })
     vi.spyOn(envoiApi, 'lireProgression')
-      .mockResolvedValueOnce({ id_import: 42, statut: 'EN_COURS' })
-      .mockResolvedValue({ id_import: 42, statut: 'PARTIEL' })
+      .mockResolvedValueOnce({ id_import: 42, statut: 'EN_COURS', etape: 'nettoyage' })
+      .mockResolvedValue({ id_import: 42, statut: 'PARTIEL', etape: null })
     vi.spyOn(api, 'lireRapport').mockResolvedValue(RAPPORT)
     afficher()
 
@@ -75,7 +75,7 @@ describe('Import d’un fichier CSV (US-06)', () => {
     expect(await screen.findByText(`${COLONNES_CSV.length} colonnes attendues présentes`)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Lancer le traitement' }))
 
-    expect(await screen.findByText(/Traitement en cours/, { selector: '[role=status]' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText(/Nettoyage et contrôle des valeurs/, { selector: '[role=status]' }, { timeout: 3000 })).toBeInTheDocument()
     expect(await screen.findByText('Partiel (lignes rejetées)', {}, { timeout: 4000 })).toBeInTheDocument()
     expect(envoi).toHaveBeenCalledWith(fichier)
     expect(screen.getByText('Lignes chargées').nextSibling).toHaveTextContent('90')
