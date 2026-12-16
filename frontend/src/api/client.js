@@ -2,7 +2,7 @@
 const BASE = '/api'
 
 // TODO US-01 : la page de connexion enregistrera ici le jeton JWT reçu de POST /auth/login.
-const CLE_JETON = 'netadvisor_jeton'
+export const CLE_JETON = 'netadvisor_jeton'
 
 export class ErreurApi extends Error {
   constructor(statut, message, champs = {}) {
