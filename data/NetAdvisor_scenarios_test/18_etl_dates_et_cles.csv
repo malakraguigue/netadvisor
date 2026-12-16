@@ -1,0 +1,14 @@
+date;cellule;site;region;trafic;taux_coupure;debit;latence;disponibilite
+2026-11-01 08:00;CELL_001;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-01 14:30:00;CELL_001;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+01/11/2026 20:00;CELL_001;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-02;CELL_001;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-02;CELL_002;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-02;CELL_001;Site_Tanger_01;Tanger;300;1.1;26.5;50;99.95
+2027-06-15;CELL_002;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-03;CELL_002;Site_Tanger_01;Tanger;;0.8;;;99.95
+2026-11-04;CELL_002;Site_Tanger_01;Tanger;;0.8;28.0;;99.95
+2026-11-05;CELL_002;;Tanger;300;0.8;28.0;50;99.95
+2026-11-06;CELL_002;Site_Tanger_01;;300;0.8;28.0;50;99.95
+2026/11/07;CELL_002;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-08;CELL_002;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
