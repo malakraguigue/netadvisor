@@ -8,13 +8,13 @@ import {
 
 // Entrées du menu, dans l'ordre du prototype.
 // « aussi » : autres pages qui allument la même entrée du menu.
-// Le filtrage selon le rôle sera ajouté par US-02.
+// « droit » : fonction de la matrice (src/droits.js) ; l'entrée est cachée aux rôles sans accès (US-02).
 export const entreesMenu = [
-  { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', Icone: IconeTableauDeBord },
-  { chemin: '/import', libelle: 'Import et export', Icone: IconeImport, aussi: ['/imports'] },
-  { chemin: '/anomalies', libelle: 'Anomalies', Icone: IconeAnomalies, badge: 22 },
-  { chemin: '/recommandations', libelle: 'Recommandations', Icone: IconeRecommandations },
-  { chemin: '/administration', libelle: 'Administration', Icone: IconeAdministration, aussi: ['/utilisateurs'] },
+  { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', Icone: IconeTableauDeBord, droit: 'tableau_de_bord' },
+  { chemin: '/import', libelle: 'Import et export', Icone: IconeImport, aussi: ['/imports'], droit: 'imports' },
+  { chemin: '/anomalies', libelle: 'Anomalies', Icone: IconeAnomalies, badge: 22, droit: 'anomalies' },
+  { chemin: '/recommandations', libelle: 'Recommandations', Icone: IconeRecommandations, droit: 'recommandations' },
+  { chemin: '/administration', libelle: 'Administration', Icone: IconeAdministration, aussi: ['/utilisateurs'], droit: 'administration' },
 ]
 
 // Rôles : page d'arrivée après la connexion et couleurs de l'avatar dans le menu.

@@ -1,7 +1,7 @@
 """Import d'un fichier CSV (US-06) : envoi du fichier et suivi du traitement.
 
 - POST /imports : analyste et administrateur ; l'ETL tourne en tâche de fond.
-- GET /imports/{id}/progression : tout utilisateur connecté.
+- GET /imports/{id}/progression : analyste et administrateur.
 
 Ce routeur est à part du routeur de l'historique (routes.py) ; il est enregistré dans app/main.py.
 """
@@ -13,11 +13,10 @@ from sqlalchemy import Engine
 from app.base_de_donnees import get_moteur
 from app.etl.staging import creer_import
 from app.imports import depot, envoi, progression
-from app.securite.dependances import utilisateur_courant
-from app.securite.roles import exiger_roles
+from app.securite.matrice import exiger_droit
 
-# Seuls l'analyste et l'administrateur peuvent importer (US-06)
-peut_importer = exiger_roles("ANALYSTE", "ADMIN")
+# Seuls l'analyste et l'administrateur peuvent importer et suivre un import (US-06, US-02)
+peut_importer = exiger_droit("imports")
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
@@ -69,7 +68,7 @@ def importer(
 @router.get(
     "/{id_import}/progression",
     response_model=Progression,
-    dependencies=[Depends(utilisateur_courant)],
+    dependencies=[Depends(peut_importer)],
 )
 def suivre(id_import: int, moteur: Engine = Depends(get_moteur)) -> dict:
     """Statut de l'import (EN_COURS, puis REUSSI, PARTIEL, REFUSE ou ECHEC) et étape en cours."""

@@ -2,8 +2,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import Logo from './Logo'
 import { BoutonMode } from './commun'
 import { IconeNotifications, IconeRecherche } from './icons'
-import { entreesMenu, initiales, roles } from '../navigation'
+import { accueilDuRole, entreesMenu, initiales, roles } from '../navigation'
 import useSuiviSession from '../hooks/useSuiviSession'
+import AccesRefuse from './AccesRefuse'
+import { peut, peutOuvrir } from '../droits'
 import { fermerSession, lireSession } from '../session'
 import { useMode } from '../mode/modeContext'
 
@@ -16,6 +18,11 @@ export default function Layout() {
   const utilisateur = lireSession()?.utilisateur ?? { nom_complet: '', role: 'ANALYSTE' }
   const role = roles[utilisateur.role] ?? roles.ANALYSTE
   const profil = { ...role, nom: utilisateur.nom_complet || role.nom, initiales: initiales(utilisateur.nom_complet) }
+
+  // US-02 : le menu ne montre que les fonctions du rôle, et une adresse interdite
+  // (tapée à la main ou gardée en favori) affiche « Accès non autorisé »
+  const entreesVisibles = entreesMenu.filter((e) => peut(utilisateur.role, e.droit))
+  const autorise = peutOuvrir(utilisateur.role, pathname)
 
   const seDeconnecter = () => {
     fermerSession()
@@ -30,7 +37,7 @@ export default function Layout() {
         </Link>
 
         <div className="menu-liste">
-          {entreesMenu.map(({ chemin, libelle, Icone, badge, aussi = [] }) => (
+          {entreesVisibles.map(({ chemin, libelle, Icone, badge, aussi = [] }) => (
             <NavLink
               key={chemin}
               to={chemin}
@@ -77,7 +84,7 @@ export default function Layout() {
         </header>
 
         <main className="page">
-          <Outlet />
+          {autorise ? <Outlet /> : <AccesRefuse accueil={accueilDuRole(utilisateur.role)} />}
         </main>
       </div>
     </div>
