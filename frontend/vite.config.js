@@ -1,11 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
-// En développement, les appels à /api sont envoyés à l'API FastAPI (uvicorn sur le port 8000) :
-// pas besoin de CORS côté back.
+// En développement, les appels à /api sont envoyés à l'API FastAPI (uvicorn sur le port 8000).
 export default defineConfig({
   plugins: [react()],
   server: {
+    port: 5173,
+    strictPort: true,
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
