@@ -5,11 +5,11 @@ Plateforme d'analyse de données télécom : import de fichiers CSV de KPI rése
 Projet Agile, Génie Informatique, ENSA Tanger. Encadrant : Pr. Hassan BADIR.
 
 ## Équipe
-- Malak Raguigue : coordination
-- Dounia Khayar : analyse
-- Aya El Jebari : conception et développement
-- Aya Diaz : conception et développement
-- Fatine Bendiher : qualité et documentation
+- Malak Raguigue : coordination du projet et développement (gestion des comptes, rapport de qualité)
+- Aya El Jebari : base de données Oracle et traitement des données (ETL)
+- Aya Diaz : développement back-end et front-end (connexion, rôles, import des fichiers)
+- Fatine Bendiher : qualité, tests et intégration continue
+- Dounia Khayar : analyse fonctionnelle et règles métier
 
 ## Structure du dépôt
 - backend/ : API FastAPI (auth, ETL, anomalies, recommandations)
