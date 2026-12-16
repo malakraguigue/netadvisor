@@ -1,18 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
-import App from './App.jsx'
-
-const theme = createTheme({ palette: { primary: { main: '#1565c0' } } })
+import App from './App'
+import ModeProvider from './mode/ModeProvider'
+import './styles/netadvisor.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+    <ModeProvider>
       <BrowserRouter>
         <App />
       </BrowserRouter>
-    </ThemeProvider>
+    </ModeProvider>
   </StrictMode>,
 )

@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Alert, Button, Chip, CircularProgress, Paper, Snackbar, Stack, Table, TableBody, TableCell,
   TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material'
 import PersonAddIcon from '@mui/icons-material/PersonAdd'
 import { listerUtilisateurs } from '../api/utilisateurs.js'
-import FormulaireCompte, { ROLES } from '../components/FormulaireCompte.jsx'
+import FormulaireCompte from '../components/FormulaireCompte.jsx'
 import { formaterDate } from '../utils/format.js'
-
-const libelleRole = (code) => ROLES.find((role) => role.code === code)?.libelle ?? code
+import { libelleRole } from '../utils/roles.js'
 
 // Gestion des comptes (administrateur) : liste et création
 export default function Utilisateurs() {
@@ -18,26 +17,29 @@ export default function Utilisateurs() {
   const [formulaireOuvert, setFormulaireOuvert] = useState(false)
   const [confirmation, setConfirmation] = useState('')
 
-  const charger = useCallback(async () => {
-    setChargement(true)
-    try {
-      setComptes(await listerUtilisateurs())
-      setErreur('')
-    } catch (e) {
-      setErreur(e.message)
-    } finally {
-      setChargement(false)
-    }
-  }, [])
+  // Incrémenté après une création : relance le chargement de la liste
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    charger()
-  }, [charger])
+    let actif = true // ignore une réponse arrivée après la fermeture de la page
+    listerUtilisateurs()
+      .then((liste) => {
+        if (actif) {
+          setComptes(liste)
+          setErreur('')
+        }
+      })
+      .catch((e) => actif && setErreur(e.message))
+      .finally(() => actif && setChargement(false))
+    return () => {
+      actif = false
+    }
+  }, [version])
 
   const apresCreation = (compte) => {
     setFormulaireOuvert(false)
     setConfirmation(`Le compte « ${compte.nom_utilisateur} » a été créé.`)
-    charger()
+    setVersion((v) => v + 1)
   }
 
   return (

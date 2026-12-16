@@ -1,40 +1,34 @@
-import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material'
-import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import AdministrationPage from './pages/AdministrationPage'
+import AnomaliesPage from './pages/AnomaliesPage'
 import HistoriqueImports from './pages/HistoriqueImports.jsx'
+import ImportPage from './pages/ImportPage'
+import LoginPage from './pages/LoginPage'
 import RapportImport from './pages/RapportImport.jsx'
+import RecommandationsPage from './pages/RecommandationsPage'
+import TableauDeBordPage from './pages/TableauDeBordPage'
 import Utilisateurs from './pages/Utilisateurs.jsx'
-
-// Une entrée par page du menu : chaque US ajoute la sienne ici
-const PAGES = [
-  { chemin: '/imports', libelle: 'Historique des imports', element: <HistoriqueImports /> },
-  { chemin: '/utilisateurs', libelle: 'Utilisateurs', element: <Utilisateurs /> },
-]
 
 export default function App() {
   return (
-    <>
-      <AppBar position="static">
-        <Toolbar>
-          <Typography variant="h6" component="span" sx={{ mr: 4 }}>NetAdvisor</Typography>
-          <Box component="nav" sx={{ display: 'flex', gap: 1 }}>
-            {PAGES.map((page) => (
-              <Button
-                key={page.chemin} component={NavLink} to={page.chemin} color="inherit"
-                sx={{ '&.active': { bgcolor: 'rgba(255,255,255,0.15)' } }}
-              >
-                {page.libelle}
-              </Button>
-            ))}
-          </Box>
-        </Toolbar>
-      </AppBar>
-      <Container sx={{ py: 3 }}>
-        <Routes>
-          {PAGES.map((page) => <Route key={page.chemin} path={page.chemin} element={page.element} />)}
-          <Route path="/imports/:idImport/rapport" element={<RapportImport />} />
-          <Route path="*" element={<Navigate to={PAGES[0].chemin} replace />} />
-        </Routes>
-      </Container>
-    </>
+    <Routes>
+      <Route path="/connexion" element={<LoginPage />} />
+
+      {/* Pages avec menu latéral. La protection par jeton et par rôle viendra avec US-01 / US-02. */}
+      <Route element={<Layout />}>
+        <Route path="/tableau-de-bord" element={<TableauDeBordPage />} />
+        <Route path="/import" element={<ImportPage />} />
+        <Route path="/imports" element={<HistoriqueImports />} />
+        <Route path="/imports/:idImport/rapport" element={<RapportImport />} />
+        <Route path="/anomalies" element={<AnomaliesPage />} />
+        <Route path="/recommandations" element={<RecommandationsPage />} />
+        <Route path="/administration" element={<AdministrationPage />} />
+        <Route path="/utilisateurs" element={<Utilisateurs />} />
+      </Route>
+
+      <Route path="/" element={<Navigate to="/connexion" replace />} />
+      <Route path="*" element={<Navigate to="/connexion" replace />} />
+    </Routes>
   )
 }
