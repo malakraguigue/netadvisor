@@ -9,12 +9,7 @@ import Visibility from '@mui/icons-material/Visibility'
 import VisibilityOff from '@mui/icons-material/VisibilityOff'
 import { creerUtilisateur } from '../api/utilisateurs.js'
 import { motDePasseValide, reglesMotDePasse } from '../utils/motDePasse.js'
-
-export const ROLES = [
-  { code: 'ANALYSTE', libelle: 'Analyste réseau' },
-  { code: 'RESPONSABLE', libelle: 'Responsable technique' },
-  { code: 'ADMIN', libelle: 'Administrateur' },
-]
+import { ROLES } from '../utils/roles.js'
 
 const VIDE = { nom_complet: '', nom_utilisateur: '', mot_de_passe: '', role: 'ANALYSTE' }
 const FORMAT_IDENTIFIANT = /^[A-Za-z0-9._-]{3,50}$/
