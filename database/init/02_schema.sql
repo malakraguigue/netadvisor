@@ -20,10 +20,15 @@ CREATE TABLE utilisateur (
     actif              NUMBER(1)     DEFAULT 1 NOT NULL,
     date_creation      TIMESTAMP     DEFAULT SYSTIMESTAMP NOT NULL,
     derniere_connexion TIMESTAMP,
+    nb_echecs          NUMBER        DEFAULT 0 NOT NULL,  -- échecs de connexion consécutifs
+    verrouille_jusqua  TIMESTAMP,                         -- compte bloqué jusqu'à cette date
+    mot_de_passe_a_changer NUMBER(1) DEFAULT 1 NOT NULL,  -- 1 : changement obligatoire à la connexion
     id_role            NUMBER        NOT NULL,
     CONSTRAINT pk_utilisateur PRIMARY KEY (id_utilisateur),
     CONSTRAINT uk_utilisateur_nom UNIQUE (nom_utilisateur),
     CONSTRAINT ck_utilisateur_actif CHECK (actif IN (0, 1)),
+    CONSTRAINT ck_utilisateur_nb_echecs CHECK (nb_echecs >= 0),
+    CONSTRAINT ck_utilisateur_mdp_a_changer CHECK (mot_de_passe_a_changer IN (0, 1)),
     CONSTRAINT fk_utilisateur_role FOREIGN KEY (id_role) REFERENCES role (id_role)
 );
 
@@ -74,6 +79,7 @@ CREATE TABLE cellule (
 CREATE TABLE import_fichier (
     id_import              NUMBER GENERATED ALWAYS AS IDENTITY,
     nom_fichier            VARCHAR2(255) NOT NULL,
+    empreinte_sha256       CHAR(64),
     date_import            TIMESTAMP     DEFAULT SYSTIMESTAMP NOT NULL,
     statut                 VARCHAR2(10)  DEFAULT 'EN_COURS' NOT NULL,
     nb_lignes_lues         NUMBER        DEFAULT 0 NOT NULL,
@@ -87,6 +93,7 @@ CREATE TABLE import_fichier (
     id_utilisateur         NUMBER        NOT NULL,
     CONSTRAINT pk_import_fichier PRIMARY KEY (id_import),
     CONSTRAINT ck_import_statut CHECK (statut IN ('EN_COURS', 'REUSSI', 'PARTIEL', 'REFUSE', 'ECHEC')),
+    CONSTRAINT ck_import_empreinte CHECK (REGEXP_LIKE(empreinte_sha256, '^[0-9a-f]{64}$')),
     CONSTRAINT fk_import_utilisateur FOREIGN KEY (id_utilisateur) REFERENCES utilisateur (id_utilisateur)
 );
 
@@ -115,6 +122,7 @@ CREATE TABLE stg_kpi (
     debit_mbps        NUMBER,
     latence_ms        NUMBER,
     disponibilite_pct NUMBER,
+    score_qos         NUMBER,
     CONSTRAINT pk_stg_kpi PRIMARY KEY (id_stg),
     CONSTRAINT fk_stg_import FOREIGN KEY (id_import) REFERENCES import_fichier (id_import)
 );
@@ -130,6 +138,7 @@ CREATE TABLE mesure_kpi (
     debit_mbps         NUMBER(10,2),
     latence_ms         NUMBER(8,2),
     disponibilite_pct  NUMBER(5,2),
+    score_qos          NUMBER(5,2),   -- score de qualité de service de 0 à 100 (RG-KPI-05), calculé par l'ETL
     CONSTRAINT pk_mesure_kpi PRIMARY KEY (id_mesure),
     CONSTRAINT uk_mesure_cellule_date UNIQUE (id_cellule, date_mesure),
     CONSTRAINT fk_mesure_cellule FOREIGN KEY (id_cellule) REFERENCES cellule (id_cellule),
@@ -182,7 +191,7 @@ CREATE TABLE anomalie (
     CONSTRAINT ck_anomalie_type CHECK (type_detection IN ('SEUIL', 'HISTORIQUE')),
     CONSTRAINT ck_anomalie_indicateur CHECK (indicateur IN ('TRAFIC', 'TAUX_COUPURE', 'DEBIT', 'LATENCE', 'DISPONIBILITE')),
     CONSTRAINT ck_anomalie_gravite CHECK (gravite IN ('FAIBLE', 'MOYENNE', 'CRITIQUE')),
-    CONSTRAINT ck_anomalie_statut CHECK (statut IN ('ACTIVE', 'RESOLUE', 'CLOTUREE'))
+    CONSTRAINT ck_anomalie_statut CHECK (statut IN ('ACTIVE', 'RESOLUE'))
 );
 
 CREATE TABLE notification (
@@ -203,8 +212,10 @@ CREATE TABLE regle_recommandation (
     type_detection      VARCHAR2(12),
     cause_probable      VARCHAR2(300) NOT NULL,
     action_recommandee  VARCHAR2(300) NOT NULL,
+    priorite            VARCHAR2(10)  DEFAULT 'MOYENNE' NOT NULL,
     actif               NUMBER(1)     DEFAULT 1 NOT NULL,
     CONSTRAINT pk_regle_recommandation PRIMARY KEY (id_regle),
+    CONSTRAINT ck_regle_priorite CHECK (priorite IN ('HAUTE', 'MOYENNE', 'BASSE')),
     CONSTRAINT ck_regle_indicateur CHECK (indicateur IS NULL OR indicateur IN ('TRAFIC', 'TAUX_COUPURE', 'DEBIT', 'LATENCE', 'DISPONIBILITE')),
     CONSTRAINT ck_regle_type CHECK (type_detection IS NULL OR type_detection IN ('SEUIL', 'HISTORIQUE')),
     CONSTRAINT ck_regle_actif CHECK (actif IN (0, 1))
@@ -224,6 +235,23 @@ CREATE TABLE recommandation (
     CONSTRAINT ck_reco_statut CHECK (statut IN ('A_TRAITER', 'EN_COURS', 'TRAITEE'))
 );
 
+-- ------------------------------------------------------------ journal d'audit
+-- Qui a fait quoi et quand, avec l'ancienne et la nouvelle valeur. L'application ne fait
+-- qu'ajouter des lignes : ni modification ni suppression (voir 03_droits.sql).
+-- table_concernee et id_ligne disent quelle ligne a changé (par exemple MESURE_KPI et id_mesure).
+CREATE TABLE journal_audit (
+    id_journal       NUMBER GENERATED ALWAYS AS IDENTITY,
+    date_action      TIMESTAMP      DEFAULT SYSTIMESTAMP NOT NULL,
+    id_utilisateur   NUMBER,          -- auteur (vide pour une action du système)
+    action           VARCHAR2(40)   NOT NULL,
+    table_concernee  VARCHAR2(30),
+    id_ligne         NUMBER,
+    ancienne_valeur  VARCHAR2(4000),
+    nouvelle_valeur  VARCHAR2(4000),
+    CONSTRAINT pk_journal_audit PRIMARY KEY (id_journal),
+    CONSTRAINT fk_journal_utilisateur FOREIGN KEY (id_utilisateur) REFERENCES utilisateur (id_utilisateur)
+);
+
 -- ------------------------------------------------------------------- index
 -- Performance du tableau de bord (agrégats par date, cellule, région) et des clés étrangères.
 CREATE INDEX idx_mesure_date        ON mesure_kpi (date_mesure);
@@ -238,4 +266,7 @@ CREATE INDEX idx_reco_anomalie      ON recommandation (id_anomalie);
 CREATE INDEX idx_notif_utilisateur  ON notification (id_utilisateur, lue);
 CREATE INDEX idx_notif_anomalie     ON notification (id_anomalie);
 CREATE INDEX idx_jeton_utilisateur  ON jeton_reinitialisation (id_utilisateur);
+CREATE INDEX idx_import_empreinte   ON import_fichier (empreinte_sha256);
+CREATE INDEX idx_journal_date       ON journal_audit (date_action);
+CREATE INDEX idx_journal_utilisateur ON journal_audit (id_utilisateur);
 
