@@ -5,6 +5,8 @@ import pandas as pd
 from sqlalchemy import Engine, MetaData, Table, create_engine, insert, select
 from sqlalchemy.engine import URL, Connection
 
+from app.etl.indicateurs import score_qos
+
 SCHEMA = "netadvisor_owner"
 COLONNES_NOMBRES = ["trafic_go", "taux_coupure_pct", "debit_mbps", "latence_ms", "disponibilite_pct"]
 FORMAT_DATE = "ISO8601"  # AAAA-MM-JJ, avec ou sans heure (HH:MM ou HH:MM:SS)
@@ -27,11 +29,13 @@ def preparer_lignes(df: pd.DataFrame, id_import: int) -> list[dict]:
     """Convertit le tableau lu (tout en texte) en lignes prêtes pour STG_KPI.
 
     Dates en datetime, nombres en float, cellules vides en None (NULL).
+    Ajoute score_qos, le score de qualité de service de la ligne (RG-KPI-05).
     """
     lignes = df.copy()
     lignes["date_mesure"] = pd.to_datetime(lignes["date_mesure"], format=FORMAT_DATE, errors="coerce")
     for nom in COLONNES_NOMBRES:
         lignes[nom] = pd.to_numeric(lignes[nom], errors="coerce")
+    lignes["score_qos"] = score_qos(lignes)
     lignes = lignes.astype(object).where(lignes.notna(), None)
     lignes["id_import"] = id_import
     return lignes.to_dict(orient="records")

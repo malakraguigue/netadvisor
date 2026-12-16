@@ -21,6 +21,7 @@ INSERT INTO parametre_detection (code, libelle, valeur) VALUES ('MULT_TAUX_COUPU
 INSERT INTO parametre_detection (code, libelle, valeur) VALUES ('NB_JOURS_HISTORIQUE', 'Nombre de jours de l''historique (même cellule)', 7);
 
 -- Règles de recommandation : textes provisoires à remplacer par ceux de Dounia
+-- (priorité MOYENNE par défaut pour toutes, à remplacer aussi par celle de Dounia)
 INSERT INTO regle_recommandation (indicateur, type_detection, cause_probable, action_recommandee)
 VALUES ('TAUX_COUPURE', NULL, 'Instabilité de la liaison radio ou saturation de la cellule', 'Vérifier l''état de la cellule et les alarmes du site');
 INSERT INTO regle_recommandation (indicateur, type_detection, cause_probable, action_recommandee)
@@ -37,6 +38,7 @@ VALUES (NULL, NULL, 'Cause non déterminée automatiquement', 'Analyse manuelle 
 
 -- Compte administrateur de développement : identifiant admin, mot de passe ChangeMe!2026
 -- (hash bcrypt). À changer dès la première connexion, et ne jamais utiliser en production.
+-- mot_de_passe_a_changer vaut 1 par défaut : le changement est demandé à la première connexion.
 INSERT INTO utilisateur (nom_utilisateur, mot_de_passe_hash, nom_complet, id_role)
 SELECT 'admin', '$2b$12$sVkkce78TvLIxygPMBplR.FT/1ZYFXyIs5GuBv2HYWqLWa.F2K/PW', 'Administrateur', id_role FROM role WHERE code = 'ADMIN';
 
