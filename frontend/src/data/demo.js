@@ -32,15 +32,6 @@ export const cellulesFaibles = [
   { cell: 'RBT-0730-B', site: 'Rabat Agdal', region: 'Rabat-Salé-Kénitra', coupure: '2,2 %', alerte: false, debit: '35,0 Mb/s', dispo: '99,4 %', anomalies: '1 faible', sev: 'Faible' },
 ]
 
-export const colonnesCsv = ['date', 'cellule', 'site', 'region', 'trafic', 'taux_coupure', 'debit', 'latence', 'disponibilite']
-
-export const historiqueImports = [
-  { date: '04/12/2026 08:00', fichier: 'kpi_reseau_2026-12-04.csv', lignes: '48 020', statut: 'Réussi', sev: 'Faible' },
-  { date: '03/12/2026 16:42', fichier: 'export_oss_brut.csv', lignes: '0', statut: 'Refusé : colonnes manquantes', sev: 'Moyenne' },
-  { date: '03/12/2026 08:00', fichier: 'kpi_reseau_2026-12-03.csv', lignes: '0', statut: 'Échec : rien modifié', sev: 'Critique' },
-  { date: '02/12/2026 08:00', fichier: 'kpi_reseau_2026-12-02.csv', lignes: '47 712', statut: 'Réussi', sev: 'Faible' },
-]
-
 export const statutsInitiaux = { 'A-1042': 'todo', 'A-1041': 'doing', 'A-1039': 'todo', 'A-1036': 'doing', 'A-1033': 'done', 'A-1030': 'todo' }
 
 export const utilisateurs = [
