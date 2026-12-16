@@ -1,0 +1,14 @@
+region;nb_lignes;trafic_total;taux_coupure_moyen;debit_moyen;latence_moyenne;disponibilite_moyenne
+Tanger;180;54535;0.83;31.77;52.28;99.94
+Tétouan;180;62666;0.75;28.95;51.31;99.93
+Casablanca;180;55204;0.9;28.57;51.64;99.94
+Rabat;180;65206;0.78;31.5;51.83;99.93
+Marrakech;180;62108;0.87;29.06;51.82;99.93
+Fès;180;67648;0.74;29.63;52.29;99.93
+
+classement;cellule;taux_coupure_moyen_30j
+1;CELL_014;1.73
+2;CELL_027;1.46
+3;CELL_005;1.35
+4;CELL_024;0.84
+5;CELL_028;0.84

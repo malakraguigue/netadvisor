@@ -7,7 +7,7 @@ from sqlalchemy.engine import URL, Connection
 
 SCHEMA = "netadvisor_owner"
 COLONNES_NOMBRES = ["trafic_go", "taux_coupure_pct", "debit_mbps", "latence_ms", "disponibilite_pct"]
-FORMAT_DATE = "%Y-%m-%d %H:%M"
+FORMAT_DATE = "ISO8601"  # AAAA-MM-JJ, avec ou sans heure (HH:MM ou HH:MM:SS)
 
 
 def creer_moteur() -> Engine:

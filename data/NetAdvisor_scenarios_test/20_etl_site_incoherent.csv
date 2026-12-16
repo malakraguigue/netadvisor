@@ -1,0 +1,4 @@
+date;cellule;site;region;trafic;taux_coupure;debit;latence;disponibilite
+2026-11-11;CELL_001;Site_Tetouan_01;Tétouan;300;0.8;28.0;50;99.95
+2026-11-11;CELL_002;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95
+2026-11-11;CELL_006;Site_Tanger_01;Tanger;300;0.8;28.0;50;99.95

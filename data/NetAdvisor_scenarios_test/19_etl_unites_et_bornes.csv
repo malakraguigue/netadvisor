@@ -1,0 +1,13 @@
+date;cellule;site;region;trafic;taux_coupure;debit;latence;disponibilite
+2026-11-01;CELL_001;Site_Rabat_01;Rabat;300;0.8;5200 kbit/s;50;99.95
+2026-11-01;CELL_002;Site_Rabat_01;Rabat;300;0.8;0,03 Gbit/s;50;99.95
+2026-11-01;CELL_003;Site_Rabat_01;Rabat;300;0.8;28.0;0,045 s;99.95
+2026-11-01;CELL_004;Site_Rabat_02;Rabat;307200 Mo;0.8;28.0;50;99.95
+2026-11-01;CELL_005;Site_Rabat_02;Rabat;0,3 To;0.8;28.0;50;99.95
+2026-11-01;CELL_006;Site_Rabat_02;Rabat;300;1,2 %;28.0;50;99,9 %
+2026-11-01;CELL_007;Site_Rabat_03;Rabat;300;0.8;28.0;5000;99.95
+2026-11-01;CELL_008;Site_Rabat_03;Rabat;300;0.8;28.0;5001;99.95
+2026-11-01;CELL_009;Site_Rabat_03;Rabat;300;0.8;10000;50;99.95
+2026-11-01;CELL_010;Site_Rabat_03;Rabat;300;0.8;10001;50;99.95
+2026-11-01;CELL_011;Site_Rabat_03;Rabat;N/A;0.8;28.0;50;99.95
+2026-11-01;CELL_012;Site_Rabat_03;Rabat;300;0.8;28.0;50;99.95

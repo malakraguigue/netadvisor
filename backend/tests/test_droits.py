@@ -101,7 +101,9 @@ def test_acces_selon_le_role(methode, chemin, autorises, role):
 # Historique et rapports de qualité : routes de l'équipe (imports/routes.py), encore ouvertes à
 # tout utilisateur connecté. Changement demandé à l'équipe ; ces tests passeront après.
 @pytest.mark.xfail(strict=True, reason="en attente : rôle à ajouter dans imports/routes.py")
-@pytest.mark.parametrize("chemin", ["/imports", "/imports/1/rapport", "/imports/1/rapport.csv"])
+@pytest.mark.parametrize("chemin", [
+    "/imports", "/imports/1/rapport", "/imports/1/rejets", "/imports/1/rapport.csv",
+])
 def test_historique_des_imports_refuse_au_responsable(chemin):
     assert appeler("GET", chemin, "RESPONSABLE").status_code == 403
 
