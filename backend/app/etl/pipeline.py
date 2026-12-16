@@ -7,6 +7,7 @@
 4. Une seule transaction : STG_KPI, fusion dans MESURE_KPI, statut REUSSI ou PARTIEL, puis COMMIT.
 5. Erreur pendant le chargement : ROLLBACK de toute l'étape 4, puis statut ECHEC avec un message.
 """
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -38,9 +39,21 @@ def transformer(df: pd.DataFrame, sites_connus: dict[str, str]) -> tuple[pd.Data
     return propres, rejets, rapport
 
 
-def executer_etl(moteur: Engine, id_import: int, chemin: str | Path) -> dict:
-    """Traite le fichier de l'import id_import et renvoie le rapport (statut et compteurs)."""
+def executer_etl(
+    moteur: Engine,
+    id_import: int,
+    chemin: str | Path,
+    signaler: Callable[[str], None] | None = None,
+) -> dict:
+    """Traite le fichier de l'import id_import et renvoie le rapport (statut et compteurs).
+
+    signaler (facultatif) reçoit l'étape en cours : "lecture", "nettoyage" puis "chargement",
+    pour afficher la progression à l'écran (US-06). Sans ce paramètre, rien ne change.
+    """
+    signaler = signaler or (lambda etape: None)
+
     # 1. EXTRACT
+    signaler("lecture")
     try:
         df, rapport_lecture = lire_csv(chemin)
     except (FormatFichierInvalide, pd.errors.ParserError) as erreur:
@@ -56,12 +69,14 @@ def executer_etl(moteur: Engine, id_import: int, chemin: str | Path) -> dict:
 
     try:
         # 2. TRANSFORM
+        signaler("nettoyage")
         with moteur.connect() as connexion:
             sites_connus = sites_des_cellules(connexion)
         propres, rejets, rapport_transformation = transformer(df, sites_connus)
         compteurs.update(rapport_transformation)
 
         # 3. Rejets : transaction à part, validée tout de suite
+        signaler("chargement")
         with moteur.begin() as connexion:
             enregistrer_rejets(connexion, id_import, rejets)
 
