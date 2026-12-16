@@ -81,16 +81,16 @@ def test_cellule_date_site_ou_region_absent_entraine_le_rejet():
     assert propres.empty
     assert rapport["nb_lignes_rejetees"] == 4
     assert [r["motif"] for r in rejets] == [
-        "Champ obligatoire absent : cellule",
-        "Champ obligatoire absent : date",
-        "Champ obligatoire absent : site",
-        "Champ obligatoire absent : région",
+        "MANQUANT_CLE : cellule",
+        "MANQUANT_CLE : date",
+        "MANQUANT_CLE : site",
+        "MANQUANT_CLE : région",
     ]
 
 
 def test_plusieurs_champs_absents_dans_le_meme_motif():
     _, rejets, _ = nettoyer(tableau(ligne(date_mesure=None, code_site=None)))
-    assert rejets[0]["motif"] == "Champs obligatoires absents : date, site"
+    assert rejets[0]["motif"] == "MANQUANT_CLE : date, site"
 
 
 def test_contenu_brut_reprend_la_ligne_du_fichier():
@@ -99,7 +99,7 @@ def test_contenu_brut_reprend_la_ligne_du_fichier():
         {
             "numero_ligne": 3,
             "contenu_brut": "2026-12-01 08:00;;S001;Tanger-Tétouan-Al Hoceïma;78.3;1.1;40.8;29.4;97.2",
-            "motif": "Champ obligatoire absent : cellule",
+            "motif": "MANQUANT_CLE : cellule",
         }
     ]
 

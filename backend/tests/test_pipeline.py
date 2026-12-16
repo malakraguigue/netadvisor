@@ -26,6 +26,10 @@ class FauxMoteur:
             raise
         self.transactions.append(("COMMIT", actions))
 
+    @contextmanager
+    def connect(self):
+        yield None
+
     def actions_validees(self):
         return [action for fin, actions in self.transactions if fin == "COMMIT" for action in actions]
 
@@ -45,6 +49,7 @@ def moteur(monkeypatch):
     def mettre_a_jour_import(connexion, id_import, statut, **colonnes):
         connexion.append(("import", statut, colonnes))
 
+    monkeypatch.setattr(pipeline, "sites_des_cellules", lambda connexion: {})
     monkeypatch.setattr(pipeline, "enregistrer_rejets", enregistrer_rejets)
     monkeypatch.setattr(pipeline, "charger_staging", charger_staging)
     monkeypatch.setattr(pipeline, "fusionner_staging", fusionner_staging)
@@ -106,6 +111,17 @@ def test_colonnes_ignorees_sont_enregistrees(moteur, tmp_path):
     fichier.write_text("\n".join([entete + ";commentaire"] + [ligne + ";ras" for ligne in lignes]), encoding="utf-8")
     rapport = pipeline.executer_etl(moteur, 5, fichier)
     assert rapport["colonnes_ignorees"] == "commentaire"
+
+
+def test_CT_M3_06_plus_de_50_pct_de_rejets_rien_n_est_charge(moteur):
+    fichier = ECHANTILLON.parent / "NetAdvisor_scenarios_test" / "17_etl_plus_de_50_pct_rejets.csv"
+    rapport = pipeline.executer_etl(moteur, 5, fichier)
+    assert rapport["statut"] == "ECHEC"
+    assert "12 lignes rejetées sur 20" in rapport["message_erreur"]
+    rejets, mise_a_jour = moteur.actions_validees()
+    assert rejets == ("rejets", 12)
+    assert mise_a_jour[:2] == ("import", "ECHEC")
+    assert mise_a_jour[2]["nb_lignes_chargees"] == 0
 
 
 def test_statut_final():

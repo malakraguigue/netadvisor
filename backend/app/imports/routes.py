@@ -1,7 +1,7 @@
 """Historique des imports et rapport de qualité (US-16 / SCRUM-33), pour tout utilisateur connecté."""
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
@@ -39,6 +39,12 @@ class RapportImport(BaseModel):
     controle: Controle
 
 
+class RejetLigne(BaseModel):
+    numero_ligne: int
+    motif: str
+    contenu_brut: str | None = None
+
+
 def _rapport(moteur: Engine, id_import: int) -> dict:
     with moteur.connect() as connexion:
         ligne = depot.trouver_import(connexion, id_import)
@@ -58,6 +64,19 @@ def historique(moteur: Engine = Depends(get_moteur)) -> list[dict]:
 def rapport(id_import: int, moteur: Engine = Depends(get_moteur)) -> dict:
     """Rapport de qualité d'un import."""
     return _rapport(moteur, id_import)
+
+
+@router.get("/{id_import}/rejets", response_model=list[RejetLigne])
+def rejets(
+    id_import: int,
+    debut: int = Query(0, ge=0),
+    taille: int = Query(25, ge=1, le=100),
+    moteur: Engine = Depends(get_moteur),
+) -> list[dict]:
+    """Lignes rejetées d'un import avec leur motif, page par page (le total est dans le rapport)."""
+    _rapport(moteur, id_import)
+    with moteur.connect() as connexion:
+        return depot.lister_rejets(connexion, id_import, debut, taille)
 
 
 @router.get("/{id_import}/rapport.csv")

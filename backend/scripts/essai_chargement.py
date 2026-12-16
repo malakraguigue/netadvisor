@@ -15,10 +15,9 @@ from sqlalchemy import text
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.etl.chargement import fusionner_staging
+from app.etl.chargement import fusionner_staging, sites_des_cellules
 from app.etl.lecture import COLONNES_OBLIGATOIRES, lire_csv
-from app.etl.nettoyage import nettoyer
-from app.etl.pipeline import executer_etl
+from app.etl.pipeline import executer_etl, transformer
 from app.etl.staging import charger_staging, creer_import, creer_moteur, identifiant_utilisateur
 
 
@@ -77,12 +76,12 @@ print("  ", rapport)
 verifier("statut PARTIEL", rapport["statut"] == "PARTIEL")
 verifier("aucune mesure en double (nombre inchangé)", apres == avant)
 
-print("3. Fichier qui provoque une erreur Oracle (taux de coupure trop grand pour NUMBER(5,2))")
+print("3. Fichier qui provoque une erreur Oracle (trafic trop grand pour NUMBER(14,3))")
 fichier_erreur = dossier / "erreur.csv"
 fichier_erreur.write_text(
     entete + "\n"
     "2026-12-03 08:00;C900;S900;Région d'essai;10;1;20;30;99\n"
-    "2026-12-03 08:00;C901;S900;Région d'essai;10;1000;20;30;99\n",
+    "2026-12-03 08:00;C901;S900;Région d'essai;100000000000000;1;20;30;99\n",
     encoding="utf-8",
 )
 avant = apres
@@ -112,7 +111,7 @@ debut = time.perf_counter()
 with moteur.connect() as connexion:
     id_import = creer_import(connexion, fichier_gros.name, id_utilisateur)
     df, _ = lire_csv(fichier_gros)
-    propres, rejets, _ = nettoyer(df)
+    propres, rejets, _ = transformer(df, sites_des_cellules(connexion))
     charger_staging(connexion, id_import, propres)
     fusionner_staging(connexion, id_import)
     nb = connexion.execute(
