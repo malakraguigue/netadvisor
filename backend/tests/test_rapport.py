@@ -109,6 +109,10 @@ def client(monkeypatch):
                                                   nb_lignes_chargees=96)}
     monkeypatch.setattr(depot, "lister_imports", lambda cx: [imports[8], imports[7]])
     monkeypatch.setattr(depot, "trouver_import", lambda cx, id_import: imports.get(id_import))
+    monkeypatch.setattr(depot, "lister_rejets", lambda cx, id_import, debut, taille: [
+        {"numero_ligne": 2 + i, "motif": "VALEUR_INVALIDE : debit = -1", "contenu_brut": "a;b"}
+        for i in range(6)
+    ][debut:debut + taille])
     app.dependency_overrides[get_moteur] = FauxMoteur
     app.dependency_overrides[utilisateur_courant] = lambda: {"id_utilisateur": 2, "role": "ANALYSTE"}
     yield TestClient(app)
@@ -134,6 +138,15 @@ def test_rapport_introuvable(client):
     assert reponse.json()["detail"] == "Import introuvable."
 
 
+def test_lignes_rejetees_avec_leur_motif(client):
+    reponse = client.get("/imports/7/rejets", params={"debut": 4, "taille": 4})
+    assert reponse.status_code == 200
+    assert [r["numero_ligne"] for r in reponse.json()] == [6, 7]
+    assert reponse.json()[0]["motif"] == "VALEUR_INVALIDE : debit = -1"
+    assert client.get("/imports/999/rejets").status_code == 404
+    assert client.get("/imports/7/rejets", params={"taille": 5000}).status_code == 422
+
+
 def test_telechargement_csv(client):
     reponse = client.get("/imports/7/rapport.csv")
     assert reponse.status_code == 200
@@ -147,3 +160,4 @@ def test_reserve_aux_utilisateurs_connectes(client, monkeypatch):
     del app.dependency_overrides[utilisateur_courant]
     assert client.get("/imports").status_code == 401
     assert client.get("/imports/7/rapport.csv").status_code == 401
+    assert client.get("/imports/7/rejets").status_code == 401

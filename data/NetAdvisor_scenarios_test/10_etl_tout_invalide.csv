@@ -1,0 +1,11 @@
+date;cellule;site;region;trafic;taux_coupure;debit;latence;disponibilite
+pas-une-date;CELL_001;Site_Tanger_01;Tanger;229;1.05;34.5;57;99.85
+2026-11-01;;Site_Tanger_01;Tanger;213;0.95;29.5;61;100.0
+2026-11-01;CELL_003;Site_Tanger_01;Tanger;376;0.32;37.5;61;250
+2026-11-01;CELL_004;Site_Tetouan_01;Tétouan;376;-1;32.5;46;99.92
+2026-11-01;CELL_005;Site_Tetouan_01;Tétouan;278;0.51;rapide;46;99.93
+2026-11-02;CELL_001;Site_Tanger_01;Tanger;280;0.32;31.7;-30;99.96
+2026-02-30;CELL_002;Site_Tanger_01;Tanger;241;1.19;28.5;44;99.91
+2026-11-02;CELL_003;Site_Tanger_01;Tanger;488;180;34.4;50;99.99
+2026-11-02;CELL_004;Site_Tetouan_01;Tétouan;-500;0.57;31.1;60;99.99
+;;Site_Tetouan_01;Tétouan;327;0.83;22.6;47;99.99

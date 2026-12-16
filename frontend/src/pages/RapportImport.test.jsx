@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HistoriqueImports from './HistoriqueImports.jsx'
 import RapportImport from './RapportImport.jsx'
 import * as api from '../api/imports.js'
@@ -29,6 +29,31 @@ function afficher(chemin) {
 const compteur = (libelle) => screen.getByRole('rowheader', { name: libelle }).nextSibling.textContent
 
 describe('rapport de qualité', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'listerRejets').mockResolvedValue([])
+  })
+
+  it('affiche les lignes rejetées avec leur motif', async () => {
+    vi.spyOn(api, 'lireRapport').mockResolvedValue({ ...RAPPORT, nb_lignes_rejetees: 30 })
+    const lister = vi.spyOn(api, 'listerRejets').mockResolvedValue([
+      { numero_ligne: 17, motif: 'VALEUR_INVALIDE : disponibilite = 150', contenu_brut: '2026-11-04;CELL_001' },
+    ])
+    const user = afficher('/imports/7/rapport')
+    expect(await screen.findByText(/VALEUR_INVALIDE/)).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '17' })).toBeInTheDocument()
+    expect(lister).toHaveBeenCalledWith('7', 0, 25)
+
+    await user.click(screen.getByRole('button', { name: 'Page suivante' }))
+    expect(lister).toHaveBeenCalledWith('7', 25, 25)
+  })
+
+  it("n'affiche pas le tableau des rejets si aucune ligne n'est rejetée", async () => {
+    vi.spyOn(api, 'lireRapport').mockResolvedValue({ ...RAPPORT, nb_lignes_rejetees: 0 })
+    afficher('/imports/7/rapport')
+    expect(await screen.findByText('Lignes lues')).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Lignes rejetées' })).not.toBeInTheDocument()
+  })
+
   it("s'ouvre depuis l'historique et affiche tous les compteurs", async () => {
     vi.spyOn(api, 'listerImports').mockResolvedValue([RAPPORT])
     const lire = vi.spyOn(api, 'lireRapport').mockResolvedValue(RAPPORT)

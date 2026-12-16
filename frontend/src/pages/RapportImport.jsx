@@ -6,6 +6,7 @@ import {
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import DownloadIcon from '@mui/icons-material/Download'
 import { exporterRapportCsv, lireRapport } from '../api/imports.js'
+import LignesRejetees from '../components/LignesRejetees.jsx'
 import StatutImport from '../components/StatutImport.jsx'
 import { formaterDate } from '../utils/format.js'
 
@@ -101,6 +102,10 @@ export default function RapportImport() {
           </TableBody>
         </Table>
       </Paper>
+
+      {rapport.nb_lignes_rejetees > 0 && (
+        <LignesRejetees idImport={idImport} total={rapport.nb_lignes_rejetees} />
+      )}
 
       {rapport.colonnes_ignorees && (
         <Typography variant="body2">Colonnes ignorées : {rapport.colonnes_ignorees}</Typography>

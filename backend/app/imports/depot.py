@@ -25,3 +25,15 @@ def trouver_import(connexion: Connection, id_import: int) -> dict | None:
         text(f"SELECT {_COLONNES} {_DEPUIS} WHERE i.id_import = :id_import"), {"id_import": id_import}
     ).mappings().first()
     return dict(ligne) if ligne else None
+
+
+def lister_rejets(connexion: Connection, id_import: int, debut: int, taille: int) -> list[dict]:
+    """Lignes rejetées d'un import avec leur motif (RG-ETL-14), dans l'ordre du fichier."""
+    lignes = connexion.execute(
+        text(
+            f"SELECT numero_ligne, motif, contenu_brut FROM {SCHEMA}.rejet_ligne WHERE id_import = :id_import "
+            "ORDER BY numero_ligne, id_rejet OFFSET :debut ROWS FETCH NEXT :taille ROWS ONLY"
+        ),
+        {"id_import": id_import, "debut": debut, "taille": taille},
+    ).mappings().all()
+    return [dict(ligne) for ligne in lignes]
