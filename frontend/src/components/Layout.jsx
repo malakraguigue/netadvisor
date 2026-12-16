@@ -2,21 +2,24 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import Logo from './Logo'
 import { BoutonMode } from './commun'
 import { IconeNotifications, IconeRecherche } from './icons'
-import { CLE_ROLE, entreesMenu, roles } from '../navigation'
-import { CLE_JETON } from '../api/client.js'
+import { entreesMenu, initiales, roles } from '../navigation'
+import useSuiviSession from '../hooks/useSuiviSession'
+import { fermerSession, lireSession } from '../session'
 import { useMode } from '../mode/modeContext'
 
 export default function Layout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { mode, basculer } = useMode()
-  // TEMPORAIRE : le rôle viendra du jeton JWT avec US-01 / US-02
-  const profil = roles[localStorage.getItem(CLE_ROLE)] ?? roles.analyste
+  useSuiviSession()
+  // RouteProtegee garantit qu'une session existe ; le « ?? » couvre une fermeture entre-temps
+  const utilisateur = lireSession()?.utilisateur ?? { nom_complet: '', role: 'ANALYSTE' }
+  const role = roles[utilisateur.role] ?? roles.ANALYSTE
+  const profil = { ...role, nom: utilisateur.nom_complet || role.nom, initiales: initiales(utilisateur.nom_complet) }
 
   const seDeconnecter = () => {
-    localStorage.removeItem(CLE_JETON)
-    localStorage.removeItem(CLE_ROLE)
-    navigate('/connexion')
+    fermerSession()
+    navigate('/connexion', { replace: true })
   }
 
   return (

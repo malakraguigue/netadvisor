@@ -20,10 +20,10 @@ class Settings(BaseSettings):
     # API
     cors_origins: str = "http://localhost:5173"
 
-    # JWT (utilisé à partir de US-01)
+    # JWT (connexion, US-01). Durée de session sans activité : 30 minutes.
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 60
+    jwt_expire_minutes: int = 30
 
     @property
     def cors_origins_list(self) -> list[str]:

@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { seConnecter } from '../api/auth.js'
 import Logo from '../components/Logo'
 import SceneReseau from '../components/SceneReseau'
 import { BoutonMode } from '../components/commun'
 import { IconeCacher, IconeVoir } from '../components/icons'
 import { useMode } from '../mode/modeContext'
-import { CLE_ROLE, roles } from '../navigation'
+import { accueilDuRole } from '../navigation'
+import { lireSession, ouvrirSession } from '../session'
 
 const etapes = [
   { n: '1', couleur: '#2F6DB0', titre: 'Import', detail: 'kpi_reseau_2026-12-05.csv · 48 312 lignes nettoyées', delai: '0s' },
@@ -30,19 +32,49 @@ const styleEtape = {
   backdropFilter: 'blur(6px)',
 }
 
+const styleMessage = (fond, couleur) => ({
+  margin: 0,
+  padding: '10px 14px',
+  borderRadius: 12,
+  background: fond,
+  color: couleur,
+  fontSize: 14,
+  fontWeight: 600,
+  lineHeight: 1.45,
+})
+
 export default function LoginPage() {
   const navigate = useNavigate()
   const { mode, basculer } = useMode()
-  const [role, setRole] = useState('analyste')
+  const location = useLocation()
+  const [identifiant, setIdentifiant] = useState('')
+  const [motDePasse, setMotDePasse] = useState('')
   const [voirMdp, setVoirMdp] = useState(false)
+  const [erreur, setErreur] = useState('')
+  const [envoi, setEnvoi] = useState(false)
 
-  const seConnecter = (e) => {
+  // Message transmis par une session expirée ou terminée (useSuiviSession)
+  const information = location.state?.message
+
+  const envoyer = async (e) => {
     e.preventDefault()
-    // TEMPORAIRE : US-01 remplacera ceci par l'appel POST /auth/connexion et le stockage du jeton,
-    // US-02 par le contrôle du rôle côté serveur.
-    localStorage.setItem(CLE_ROLE, role)
-    navigate(roles[role].accueil)
+    setErreur('')
+    setEnvoi(true)
+    try {
+      const session = await seConnecter(identifiant.trim(), motDePasse)
+      ouvrirSession(session)
+      navigate(accueilDuRole(session.utilisateur.role), { replace: true })
+    } catch (err) {
+      // 401 : « Identifiant ou mot de passe incorrect. » ; 403 : compte désactivé ; 0 : API arrêtée
+      setErreur(err.message)
+      setMotDePasse('')
+      setEnvoi(false)
+    }
   }
+
+  // Déjà connecté : directement vers l'espace de son rôle
+  const sessionOuverte = lireSession()
+  if (sessionOuverte) return <Navigate to={accueilDuRole(sessionOuverte.utilisateur.role)} replace />
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
@@ -158,7 +190,7 @@ export default function LoginPage() {
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 0' }}>
           <form
             className="rise"
-            onSubmit={seConnecter}
+            onSubmit={envoyer}
             style={{
               width: '100%',
               maxWidth: 420,
@@ -176,53 +208,20 @@ export default function LoginPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <h1 style={{ fontSize: 28, fontWeight: 600, color: 'var(--heading)' }}>Connexion</h1>
               <p style={{ margin: 0, fontSize: 15, color: 'var(--muted)' }}>
-                Choisissez votre rôle : chaque rôle ouvre son espace.
+                Entrez votre identifiant et votre mot de passe : vous arriverez dans l’espace de votre rôle.
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--label)' }}>Je me connecte en tant que</span>
-              <div
-                role="group"
-                aria-label="Rôle"
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: 4,
-                  padding: 4,
-                  borderRadius: 12,
-                  background: 'var(--subtle)',
-                  border: '1px solid var(--border)',
-                }}
-              >
-                {Object.entries(roles).map(([cle, r]) => {
-                  const actif = cle === role
-                  return (
-                    <button
-                      key={cle}
-                      type="button"
-                      aria-pressed={actif}
-                      onClick={() => setRole(cle)}
-                      style={{
-                        minHeight: 44,
-                        padding: '0 6px',
-                        borderRadius: 9,
-                        fontFamily: 'inherit',
-                        fontSize: 13,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        transition: 'all .2s',
-                        border: 0,
-                        background: actif ? '#2F6DB0' : 'transparent',
-                        color: actif ? '#FFFFFF' : 'var(--label)',
-                      }}
-                    >
-                      {r.bouton}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
+            {information && !erreur && (
+              <p role="status" style={styleMessage('var(--violet-bg)', 'var(--violet)')}>
+                {information}
+              </p>
+            )}
+            {erreur && (
+              <p role="alert" style={styleMessage('var(--rose-bg)', 'var(--rose)')}>
+                {erreur}
+              </p>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <label htmlFor="login-id">Identifiant</label>
@@ -232,6 +231,8 @@ export default function LoginPage() {
                 placeholder="prenom.nom"
                 autoComplete="username"
                 required
+                value={identifiant}
+                onChange={(e) => setIdentifiant(e.target.value)}
                 style={{ width: '100%', minHeight: 48 }}
               />
             </div>
@@ -245,6 +246,8 @@ export default function LoginPage() {
                   placeholder="Votre mot de passe"
                   autoComplete="current-password"
                   required
+                  value={motDePasse}
+                  onChange={(e) => setMotDePasse(e.target.value)}
                   style={{ width: '100%', minHeight: 48, paddingRight: 52 }}
                 />
                 <button
@@ -270,22 +273,15 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500, cursor: 'pointer', minHeight: 44 }}>
-                <input type="checkbox" style={{ minHeight: 0, width: 18, height: 18, accentColor: '#2F6DB0' }} />
-                Rester connecté
-              </label>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <a href="#" style={{ fontSize: 13, fontWeight: 600 }}>
                 Mot de passe oublié ?
               </a>
             </div>
 
-            <button type="submit" className="btn" style={{ minHeight: 50, fontSize: 15 }}>
-              Se connecter
+            <button type="submit" className="btn" disabled={envoi} style={{ minHeight: 50, fontSize: 15 }}>
+              {envoi ? 'Connexion…' : 'Se connecter'}
             </button>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
-              Vous arriverez sur : <strong style={{ color: 'var(--text)' }}>{roles[role].destination}</strong>
-            </p>
           </form>
         </div>
       </section>

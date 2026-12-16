@@ -1,8 +1,12 @@
 // Appels à l'API NetAdvisor. En développement, Vite redirige /api vers http://localhost:8000.
 const BASE = '/api'
 
-// TODO US-01 : la page de connexion enregistrera ici le jeton JWT reçu de POST /auth/login.
+// Jeton JWT reçu de POST /auth/login (US-01), enregistré par src/session.js.
 export const CLE_JETON = 'netadvisor_jeton'
+
+// Émis quand l'API refuse le jeton (expiré, falsifié, compte désactivé) : l'application
+// ferme alors la session et renvoie vers la page de connexion.
+export const EVENEMENT_SESSION_TERMINEE = 'netadvisor:session-terminee'
 
 export class ErreurApi extends Error {
   constructor(statut, message, champs = {}) {
@@ -51,6 +55,9 @@ export async function requete(chemin, { methode = 'GET', corps } = {}) {
     })
   } catch {
     throw new ErreurApi(0, "Le serveur ne répond pas. Vérifiez que l'API est lancée.")
+  }
+  if (reponse.status === 401 && localStorage.getItem(CLE_JETON)) {
+    window.dispatchEvent(new Event(EVENEMENT_SESSION_TERMINEE))
   }
   if (!reponse.ok) throw await erreurDepuisReponse(reponse)
   return reponse.status === 204 ? null : reponse.json()

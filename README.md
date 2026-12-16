@@ -88,6 +88,9 @@ cp .env.example .env
 
 Si le port 1521 est déjà utilisé sur le PC, mettre `ORACLE_PORT=1522` dans `.env`.
 
+Remplir aussi `JWT_SECRET` (obligatoire pour se connecter), avec une valeur générée par :
+`python -c "import secrets; print(secrets.token_hex(32))"`
+
 ### 2. Base Oracle (Docker)
 
 1. Démarrer : `docker compose up -d`
@@ -115,7 +118,7 @@ python -m venv .venv
 source .venv/Scripts/activate        # macOS / Linux : source .venv/bin/activate
 pip install -r requirements-dev.txt
 set -a; source ../.env; set +a        # charge les variables de .env
-NETADVISOR_AUTH_DEV=1 uvicorn app.main:app --reload
+uvicorn app.main:app --reload
 ```
 
 - API : http://localhost:8000 ; documentation interactive : http://localhost:8000/docs
@@ -123,9 +126,10 @@ NETADVISOR_AUTH_DEV=1 uvicorn app.main:app --reload
   `"base": "indisponible"` sinon.
 - Tests (sans base) : `pytest` ; qualité : `ruff check .`
 
-`NETADVISOR_AUTH_DEV=1` : en attendant la connexion par JWT (US-01), l'appelant est considéré comme
-l'administrateur de départ. Sans cette variable, les routes protégées répondent 401.
-Ne jamais l'activer ailleurs que sur son poste.
+Connexion (US-01) : `POST /auth/login` avec `{"nom_utilisateur", "mot_de_passe"}` renvoie un jeton JWT.
+Les autres routes exigent l'en-tête `Authorization: Bearer <jeton>` (sinon 401). Dans
+http://localhost:8000/docs, se connecter avec `/auth/login`, copier le jeton puis cliquer sur « Authorize ».
+La session expire après 30 minutes sans activité (`JWT_EXPIRE_MINUTES`).
 
 ### 4. Front-end (React + MUI)
 
@@ -135,6 +139,9 @@ Depuis `frontend/`, avec l'API lancée sur le port 8000 :
 npm ci
 npm run dev    # http://localhost:5173 (les appels /api sont redirigés vers l'API)
 ```
+
+Se connecter avec le compte administrateur de départ (voir la section Oracle), puis créer les autres
+comptes depuis Administration.
 
 - Toujours installer avec `npm ci` (versions exactes du `package-lock.json`). Pour ajouter une
   dépendance, en parler à l'équipe puis committer `package.json` et `package-lock.json` ensemble.
