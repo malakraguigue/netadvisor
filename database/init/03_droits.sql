@@ -27,6 +27,7 @@ GRANT SELECT, INSERT, UPDATE         ON anomalie               TO role_netadviso
 GRANT SELECT, INSERT, UPDATE         ON notification           TO role_netadvisor_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON regle_recommandation   TO role_netadvisor_app;
 GRANT SELECT, INSERT, UPDATE         ON recommandation         TO role_netadvisor_app;
+GRANT SELECT, INSERT                 ON journal_audit          TO role_netadvisor_app;
 
 GRANT SELECT ON region               TO role_netadvisor_lecture;
 GRANT SELECT ON site                 TO role_netadvisor_lecture;
