@@ -5,11 +5,11 @@ Plateforme d'analyse de données télécom : import de fichiers CSV de KPI rése
 Projet Agile, Génie Informatique, ENSA Tanger. Encadrant : Pr. Hassan BADIR.
 
 ## Équipe
-- Malak Raguigue : coordination
-- Dounia Khayar : analyse
-- Aya El Jebari : conception et développement
-- Aya Diaz : conception et développement
-- Fatine Bendiher : qualité et documentation
+- Malak Raguigue : coordination du projet et développement (gestion des comptes, rapport de qualité)
+- Aya El Jebari : base de données Oracle et traitement des données (ETL)
+- Aya Diaz : développement back-end et front-end (connexion, rôles, import des fichiers)
+- Fatine Bendiher : qualité, tests et intégration continue
+- Dounia Khayar : analyse fonctionnelle et règles métier
 
 ## Structure du dépôt
 - backend/ : API FastAPI (auth, ETL, anomalies, recommandations)
@@ -24,9 +24,9 @@ Planning : Sprint 1 du 10 au 16 décembre 2026, Sprint 2 du 17 au 23 décembre, 
 
 | Module | Description | Sprint | État |
 | --- | --- | --- | --- |
-| M1 : Authentification | Connexion, rôles (analyste, responsable, administrateur), gestion des comptes | 1 | ⬜ À faire |
-| M2 : Import / export | Import CSV avec vérification du format, historique des imports, export CSV | 1 et 2 | ⬜ À faire |
-| M3 : ETL | Nettoyage, normalisation, chargement, rapport de qualité | 1 | ⬜ À faire |
+| M1 : Authentification | Connexion, rôles (analyste, responsable, administrateur), gestion des comptes | 1 | 🟡 En cours |
+| M2 : Import / export | Import CSV avec vérification du format, historique des imports, export CSV | 1 et 2 | 🟡 En cours |
+| M3 : ETL | Nettoyage, normalisation, chargement, rapport de qualité | 1 | 🟡 En cours |
 | M4 : Tableau de bord | KPI, filtres (période, région, site, cellule), évolution, classement des cellules | 2 | ⬜ À faire |
 | M5 : Anomalies | Seuils configurables, écart à l'historique, gravité | 2 | ⬜ À faire |
 | M6 : Recommandations | Cause probable, action proposée, suivi du statut | 2 | ⬜ À faire |
