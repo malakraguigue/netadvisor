@@ -90,6 +90,10 @@ def test_CT_M3_07_dates_cles_et_kpi_vides():
     assert codes(rejets) == {
         8: "DATE_INVALIDE", 9: "TROP_DE_VIDES", 11: "MANQUANT_CLE", 12: "MANQUANT_CLE", 13: "DATE_INVALIDE",
     }
+    # Doublon CELL_001 du 2 novembre (lignes 5 et 7) : la dernière est gardée (RG-ETL-02, 03)
+    doublon = propres[(propres["code_cellule"] == "CELL_001") & (propres["numero_ligne"].isin([5, 7]))]
+    assert list(doublon["numero_ligne"]) == [7]
+    assert float(doublon["taux_coupure_pct"].iloc[0]) == 1.1
     # Les trois écritures de l'heure arrivent bien jusqu'à la base
     dates = [str(ligne["date_mesure"]) for ligne in preparer_lignes(propres, 1)[:3]]
     assert dates == ["2026-11-01 08:00:00", "2026-11-01 14:30:00", "2026-11-01 20:00:00"]

@@ -46,11 +46,11 @@ def test_fichier_echantillon():
     assert not propres.duplicated(subset=["code_cellule", "date_mesure"]).any()
 
 
-def test_doublon_meme_cellule_meme_date_garde_la_premiere_ligne():
+def test_doublon_meme_cellule_meme_date_garde_la_derniere_ligne():
     propres, rejets, rapport = nettoyer(tableau(ligne(trafic_go="10"), ligne(trafic_go="20")))
     assert len(propres) == 1
-    assert propres["numero_ligne"].iloc[0] == 2
-    assert propres["trafic_go"].iloc[0] == "10"
+    assert propres["numero_ligne"].iloc[0] == 3
+    assert propres["trafic_go"].iloc[0] == "20"
     assert rapport["nb_doublons"] == 1
     assert rejets == []
 
@@ -121,7 +121,7 @@ def test_indicateur_vide_garde_vide_et_compte():
 
 
 def test_valeur_manquante_d_un_doublon_supprime_n_est_pas_comptee():
-    _, _, rapport = nettoyer(tableau(ligne(), ligne(debit_mbps=None)))
+    _, _, rapport = nettoyer(tableau(ligne(debit_mbps=None), ligne()))
     assert rapport["nb_doublons"] == 1
     assert rapport["nb_valeurs_manquantes"] == 0
 
