@@ -85,6 +85,8 @@ ACCES = [
     ("POST", "/utilisateurs", {"ADMIN"}),
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/donnees.csv", {"ANALYSTE", "ADMIN"}),
 ]
 
 

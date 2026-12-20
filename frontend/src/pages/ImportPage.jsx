@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { envoyerFichier, lireProgression } from '../api/envoiImport.js'
 import { lireRapport } from '../api/imports.js'
 import { EnTetePage, Pastille } from '../components/commun'
+import ExportDonnees from '../components/ExportDonnees'
 import { IconeAttention, IconeFichier, IconeImport, IconeValide } from '../components/icons'
 import { peut } from '../droits'
 import { lireSession } from '../session'
@@ -399,6 +400,8 @@ export default function ImportPage() {
           Voir l’historique
         </Link>
       </section>
+
+      <ExportDonnees />
     </>
   )
 }

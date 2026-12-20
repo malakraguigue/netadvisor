@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import ImportPage from './ImportPage'
 import * as api from '../api/imports.js'
 import * as envoiApi from '../api/envoiImport.js'
+import * as exportsApi from '../api/exports.js'
 import { ouvrirSession } from '../session'
 import { COLONNES_CSV } from '../utils/fichierCsv'
 
@@ -34,6 +35,8 @@ const RAPPORT = {
 beforeEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
+  // Carte d'export en bas de la page (US-09) : testée dans ExportDonnees.test.jsx
+  vi.spyOn(exportsApi, 'lireValeursDesFiltres').mockResolvedValue({ regions: [], sites: [], cellules: [] })
 })
 
 describe('Import d’un fichier CSV (US-06)', () => {
