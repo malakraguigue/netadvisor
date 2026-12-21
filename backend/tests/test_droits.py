@@ -60,14 +60,24 @@ def appeler(methode, chemin, role=None):
         options["files"] = {"fichier": ("kpi.csv", CSV, "text/csv")}
     elif (methode, chemin) == ("POST", "/utilisateurs"):
         options["json"] = NOUVEAU_COMPTE
+    elif chemin.startswith(("/seuils", "/parametres-detection")) and methode != "GET":
+        options["json"] = {"valeur": 1}
     return client.request(methode, chemin, **options)
+
+
+# Valeur d'exemple de chaque partie variable d'un chemin
+IDENTIFIANTS_EXEMPLE = {
+    "{id_import}": "1", "{id_seuil}": "1", "{code}": "NB_JOURS_HISTORIQUE",
+}
 
 
 def routes_de_l_api():
     """Toutes les routes de l'API, lues dans sa documentation OpenAPI (identifiant : 1)."""
     for chemin, operations in app.openapi()["paths"].items():
         for methode in operations:
-            yield methode.upper(), chemin.replace("{id_import}", "1")
+            for variable, exemple in IDENTIFIANTS_EXEMPLE.items():
+                chemin = chemin.replace(variable, exemple)
+            yield methode.upper(), chemin
 
 
 @pytest.mark.parametrize(("methode", "chemin"), sorted(set(routes_de_l_api())))
@@ -83,6 +93,12 @@ def test_toute_route_non_publique_exige_un_jeton(methode, chemin):
 ACCES = [
     ("GET", "/utilisateurs", {"ADMIN"}),
     ("POST", "/utilisateurs", {"ADMIN"}),
+    # US-22 : seuils d'alerte et paramètres de détection
+    ("GET", "/seuils", {"ADMIN"}),
+    ("POST", "/seuils", {"ADMIN"}),
+    ("PATCH", "/seuils/1", {"ADMIN"}),
+    ("GET", "/parametres-detection", {"ADMIN"}),
+    ("PATCH", "/parametres-detection/NB_JOURS_HISTORIQUE", {"ADMIN"}),
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
 ]
