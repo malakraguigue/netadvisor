@@ -1,0 +1,188 @@
+"""Tests des KPI du tableau de bord (US-17, filtres de US-18), sans base : lectures simulées."""
+
+from contextlib import contextmanager
+from datetime import date, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.auth.jetons import creer_jeton
+from app.base_de_donnees import get_moteur
+from app.core.config import get_settings
+from app.kpi import depot
+from app.kpi.depot import FiltresKpi, clause_where
+from app.main import app
+
+SECRET = "secret-de-test-0123456789abcdef0123456789abcdef"
+
+RESUME = {
+    "nb_mesures": 1080,
+    "premiere_mesure": datetime(2026, 11, 1),
+    "derniere_mesure": datetime(2026, 11, 30),
+    "trafic_total": 365285.0,
+    "taux_coupure_moyen": 0.8,
+    "debit_moyen": 30.1,
+    "latence_moyenne": 51.9,
+    "disponibilite_moyenne": 99.93,
+    "score_qos_moyen": 86.4,
+}
+VIDE = {
+    **RESUME,
+    "nb_mesures": 0,
+    "premiere_mesure": None,
+    "derniere_mesure": None,
+    **{nom: None for nom in depot.INDICATEURS},
+}
+
+
+class FauxMoteur:
+    @contextmanager
+    def connect(self):
+        yield None
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", SECRET)
+    get_settings.cache_clear()
+    app.dependency_overrides[get_moteur] = FauxMoteur
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+    get_settings.cache_clear()
+
+
+def entetes(role="ANALYSTE"):
+    return {"Authorization": f"Bearer {creer_jeton(1, 'test', role)}"}
+
+
+def simuler(monkeypatch, resume=RESUME, base_vide=False):
+    """Remplace les lectures Oracle et note les filtres reçus."""
+    recus = []
+
+    def faux_resume(connexion, filtres):
+        recus.append(filtres)
+        return dict(resume)
+
+    monkeypatch.setattr(depot, "resume", faux_resume)
+    monkeypatch.setattr(depot, "base_vide", lambda connexion: base_vide)
+    return recus
+
+
+# --- Construction de la condition SQL ----------------------------------------
+
+
+def test_sans_filtre_aucune_condition():
+    assert clause_where(FiltresKpi()) == ("", {})
+
+
+def test_tous_les_filtres_sont_cumules_avec_des_parametres_lies():
+    where, parametres = clause_where(
+        FiltresKpi(
+            debut=date(2026, 11, 1),
+            fin=date(2026, 11, 30),
+            region="Tanger",
+            site="S1",
+            cellule="C1",
+        )
+    )
+    assert where == (
+        "WHERE m.date_mesure >= :debut AND m.date_mesure < :fin_exclue AND r.nom = :region "
+        "AND s.code_site = :site AND c.code_cellule = :cellule"
+    )
+    # La date de fin est incluse : on compare au lendemain, exclu
+    assert parametres == {
+        "debut": date(2026, 11, 1),
+        "fin_exclue": date(2026, 12, 1),
+        "region": "Tanger",
+        "site": "S1",
+        "cellule": "C1",
+    }
+
+
+def test_une_valeur_de_filtre_n_est_jamais_collee_dans_le_sql():
+    where, parametres = clause_where(FiltresKpi(region="Tanger' OR '1'='1"))
+    assert "Tanger" not in where
+    assert parametres["region"] == "Tanger' OR '1'='1"
+
+
+# --- Route /kpi/resume -------------------------------------------------------
+
+
+def test_resume_avec_unites(client, monkeypatch):
+    simuler(monkeypatch)
+    reponse = client.get("/kpi/resume", headers=entetes())
+    assert reponse.status_code == 200
+    corps = reponse.json()
+    assert corps["trafic_total"] == 365285.0
+    assert corps["taux_coupure_moyen"] == 0.8
+    assert corps["base_vide"] is False
+    assert corps["unites"] == {
+        "trafic_total": "Go",
+        "taux_coupure_moyen": "%",
+        "debit_moyen": "Mbit/s",
+        "latence_moyenne": "ms",
+        "disponibilite_moyenne": "%",
+        "score_qos_moyen": "/100",
+    }
+
+
+def test_les_filtres_de_la_requete_arrivent_jusqu_a_la_lecture(client, monkeypatch):
+    recus = simuler(monkeypatch)
+    client.get(
+        "/kpi/resume?debut=2026-11-01&fin=2026-11-07&region=Tanger&site=&cellule=CELL_001",
+        headers=entetes(),
+    )
+    assert recus == [FiltresKpi(date(2026, 11, 1), date(2026, 11, 7), "Tanger", None, "CELL_001")]
+
+
+def test_base_vide_invite_a_importer(client, monkeypatch):
+    simuler(monkeypatch, resume=VIDE, base_vide=True)
+    corps = client.get("/kpi/resume", headers=entetes()).json()
+    assert corps["nb_mesures"] == 0
+    assert corps["base_vide"] is True
+    assert corps["trafic_total"] is None
+
+
+def test_filtre_sans_resultat_n_est_pas_une_base_vide(client, monkeypatch):
+    simuler(monkeypatch, resume=VIDE, base_vide=False)
+    corps = client.get("/kpi/resume?region=Inconnue", headers=entetes()).json()
+    assert corps["nb_mesures"] == 0
+    assert corps["base_vide"] is False
+
+
+def test_periode_inversee_refusee_avec_un_message(client, monkeypatch):
+    simuler(monkeypatch)
+    reponse = client.get("/kpi/resume?debut=2026-11-30&fin=2026-11-01", headers=entetes())
+    assert reponse.status_code == 422
+    assert reponse.json()["detail"].startswith("Période invalide")
+
+
+def test_date_mal_ecrite_refusee(client, monkeypatch):
+    simuler(monkeypatch)
+    assert client.get("/kpi/resume?debut=01/11/2026", headers=entetes()).status_code == 422
+
+
+@pytest.mark.parametrize("role", ["ANALYSTE", "RESPONSABLE", "ADMIN"])
+def test_tous_les_roles_voient_le_tableau_de_bord(client, monkeypatch, role):
+    simuler(monkeypatch)
+    assert client.get("/kpi/resume", headers=entetes(role)).status_code == 200
+
+
+def test_sans_jeton_refuse(client):
+    assert client.get("/kpi/resume").status_code == 401
+
+
+# --- Route /kpi/par-region ---------------------------------------------------
+
+
+def test_par_region(client, monkeypatch):
+    ligne = {**RESUME, "region": "Tanger", "nb_mesures": 180}
+    del ligne["premiere_mesure"], ligne["derniere_mesure"]
+    recus = []
+    monkeypatch.setattr(
+        depot, "par_region", lambda connexion, filtres: recus.append(filtres) or [ligne]
+    )
+    reponse = client.get("/kpi/par-region?site=S1", headers=entetes())
+    assert reponse.status_code == 200
+    assert reponse.json()[0]["region"] == "Tanger"
+    assert recus == [FiltresKpi(site="S1")]

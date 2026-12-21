@@ -1,0 +1,118 @@
+"""Lecture des KPI du tableau de bord dans MESURE_KPI (US-17).
+
+Les calculs (sommes, moyennes, arrondis) sont faits par Oracle : seules quelques lignes de
+résultat reviennent à l'API, ce qui tient l'objectif « tableau de bord en moins de 3 s ».
+Le trafic est un total (Go) ; les autres indicateurs sont des moyennes, arrondies à 0,01.
+"""
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+from app.etl.staging import SCHEMA
+
+# Indicateur renvoyé par l'API -> (expression SQL, unité)
+INDICATEURS = {
+    "trafic_total": ("ROUND(SUM(m.trafic_go), 2)", "Go"),
+    "taux_coupure_moyen": ("ROUND(AVG(m.taux_coupure_pct), 2)", "%"),
+    "debit_moyen": ("ROUND(AVG(m.debit_mbps), 2)", "Mbit/s"),
+    "latence_moyenne": ("ROUND(AVG(m.latence_ms), 2)", "ms"),
+    "disponibilite_moyenne": ("ROUND(AVG(m.disponibilite_pct), 2)", "%"),
+    "score_qos_moyen": ("ROUND(AVG(m.score_qos), 2)", "/100"),
+}
+UNITES = {nom: unite for nom, (_, unite) in INDICATEURS.items()}
+
+_CALCULS = ", ".join(f"{expression} AS {nom}" for nom, (expression, _) in INDICATEURS.items())
+_DEPUIS = (
+    f"FROM {SCHEMA}.mesure_kpi m "
+    f"JOIN {SCHEMA}.cellule c ON c.id_cellule = m.id_cellule "
+    f"JOIN {SCHEMA}.site s ON s.id_site = c.id_site "
+    f"JOIN {SCHEMA}.region r ON r.id_region = s.id_region"
+)
+
+
+@dataclass(frozen=True)
+class FiltresKpi:
+    """Filtres du tableau de bord (US-18). Une valeur vide veut dire « pas de filtre »."""
+
+    debut: date | None = None
+    fin: date | None = None  # incluse : toute la journée de fin est comptée
+    region: str | None = None  # nom de la région
+    site: str | None = None  # code du site
+    cellule: str | None = None  # code de la cellule
+
+
+def clause_where(filtres: FiltresKpi) -> tuple[str, dict]:
+    """Condition SQL et paramètres liés des filtres (aucune valeur n'est collée dans le SQL)."""
+    conditions, parametres = [], {}
+    if filtres.debut:
+        conditions.append("m.date_mesure >= :debut")
+        parametres["debut"] = filtres.debut
+    if filtres.fin:
+        conditions.append("m.date_mesure < :fin_exclue")
+        parametres["fin_exclue"] = filtres.fin + timedelta(days=1)
+    for nom, colonne in (
+        ("region", "r.nom"),
+        ("site", "s.code_site"),
+        ("cellule", "c.code_cellule"),
+    ):
+        valeur = getattr(filtres, nom)
+        if valeur:
+            conditions.append(f"{colonne} = :{nom}")
+            parametres[nom] = valeur
+    return ("WHERE " + " AND ".join(conditions)) if conditions else "", parametres
+
+
+def _nombres(ligne) -> dict:
+    """Indicateurs renvoyés par Oracle (Decimal) convertis en float ; une valeur vide reste None."""
+    resultat = dict(ligne)
+    for nom in INDICATEURS:
+        if resultat.get(nom) is not None:
+            resultat[nom] = float(resultat[nom])
+    return resultat
+
+
+def resume(connexion: Connection, filtres: FiltresKpi) -> dict:
+    """KPI principaux sur les mesures filtrées, avec le nombre de mesures et les dates couvertes."""
+    where, parametres = clause_where(filtres)
+    ligne = (
+        connexion.execute(
+            text(
+                f"SELECT COUNT(*) AS nb_mesures, MIN(m.date_mesure) AS premiere_mesure, "
+                f"MAX(m.date_mesure) AS derniere_mesure, {_CALCULS} {_DEPUIS} {where}"
+            ),
+            parametres,
+        )
+        .mappings()
+        .one()
+    )
+    return _nombres(ligne)
+
+
+def par_region(connexion: Connection, filtres: FiltresKpi) -> list[dict]:
+    """Mêmes KPI, une ligne par région (ordre alphabétique)."""
+    where, parametres = clause_where(filtres)
+    lignes = (
+        connexion.execute(
+            text(
+                f"SELECT r.nom AS region, COUNT(*) AS nb_mesures, {_CALCULS} {_DEPUIS} {where} "
+                "GROUP BY r.nom ORDER BY r.nom"
+            ),
+            parametres,
+        )
+        .mappings()
+        .all()
+    )
+    return [_nombres(ligne) for ligne in lignes]
+
+
+def base_vide(connexion: Connection) -> bool:
+    """Vrai si aucune mesure n'a encore été chargée (le tableau de bord invite alors à importer)."""
+    return (
+        connexion.execute(
+            text(f"SELECT COUNT(*) FROM (SELECT 1 FROM {SCHEMA}.mesure_kpi FETCH FIRST 1 ROW ONLY)")
+        ).scalar_one()
+        == 0
+    )
