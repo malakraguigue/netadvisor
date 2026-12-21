@@ -62,14 +62,24 @@ def appeler(methode, chemin, role=None):
         options["json"] = NOUVEAU_COMPTE
     elif (methode, chemin) == ("PATCH", "/utilisateurs/1"):
         options["json"] = {"actif": False}
+    elif chemin.startswith(("/seuils", "/parametres-detection")) and methode != "GET":
+        options["json"] = {"valeur": 1}
     return client.request(methode, chemin, **options)
+
+
+# Valeur d'exemple de chaque partie variable d'un chemin
+IDENTIFIANTS_EXEMPLE = {
+    "{id_import}": "1", "{id_utilisateur}": "1", "{id_seuil}": "1", "{id_reco}": "1",
+    "{code}": "NB_JOURS_HISTORIQUE",
+}
 
 
 def routes_de_l_api():
     """Toutes les routes de l'API, lues dans sa documentation OpenAPI (identifiant : 1)."""
     for chemin, operations in app.openapi()["paths"].items():
         for methode in operations:
-            chemin = chemin.replace("{id_import}", "1").replace("{id_utilisateur}", "1")
+            for variable, exemple in IDENTIFIANTS_EXEMPLE.items():
+                chemin = chemin.replace(variable, exemple)
             yield methode.upper(), chemin
 
 
@@ -87,6 +97,13 @@ ACCES = [
     ("GET", "/utilisateurs", {"ADMIN"}),
     ("POST", "/utilisateurs", {"ADMIN"}),
     ("PATCH", "/utilisateurs/1", {"ADMIN"}),  # US-04 : modifier ou désactiver un compte
+    # US-22 : seuils d'alerte et paramètres de détection
+    ("GET", "/seuils", {"ADMIN"}),
+    ("POST", "/seuils", {"ADMIN"}),
+    ("PATCH", "/seuils/1", {"ADMIN"}),
+    ("GET", "/parametres-detection", {"ADMIN"}),
+    ("PATCH", "/parametres-detection/NB_JOURS_HISTORIQUE", {"ADMIN"}),
+    ("POST", "/anomalies/detection/1", {"ANALYSTE", "ADMIN"}),  # US-23 : relancer la détection
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
     ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),

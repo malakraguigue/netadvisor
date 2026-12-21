@@ -13,6 +13,7 @@ from app.imports.routes import router as router_imports
 from app.imports.routes_envoi import router as router_envoi_imports
 from app.kpi.routes import router as router_kpi
 from app.recommandations.routes import router as router_recommandations
+from app.seuils.routes import router as router_seuils
 from app.utilisateurs.routes import router as router_utilisateurs
 from app.utilisateurs.routes_modification import router as router_modification_comptes
 
@@ -39,6 +40,7 @@ for router in (
     router_kpi,
     router_anomalies,
     router_recommandations,
+    router_seuils,
 ):
     app.include_router(router)
 

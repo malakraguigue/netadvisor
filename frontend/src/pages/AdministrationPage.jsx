@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import ConfigurationSeuils from '../components/ConfigurationSeuils'
 import GestionComptes from '../components/GestionComptes'
 import { EnTetePage } from '../components/commun'
-import { regles, seuils } from '../data/demo'
+import { regles } from '../data/demo'
 
 const onglets = [
   ['users', 'Utilisateurs et rôles'],
@@ -11,53 +12,6 @@ const onglets = [
 
 const styleSection = { display: 'flex', flexDirection: 'column', gap: 14 }
 const styleBarre = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }
-const champSeuil = { width: 96, minHeight: 40 }
-
-function Seuils() {
-  return (
-    <section className="card fade" style={styleSection}>
-      <div style={styleBarre}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h2 className="titre-carte">Seuils d’alerte</h2>
-          <span style={{ fontSize: 13, color: 'var(--muted)' }}>Valeurs de départ issues des références du secteur, à ajuster.</span>
-        </div>
-        <button type="button" className="btn">
-          Enregistrer
-        </button>
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Indicateur</th>
-              <th>Seuil moyen</th>
-              <th>Seuil critique</th>
-              <th>Écart à l’historique</th>
-              <th>Unités</th>
-            </tr>
-          </thead>
-          <tbody>
-            {seuils.map((s) => (
-              <tr key={s.kpi}>
-                <td style={{ fontWeight: 600 }}>{s.kpi}</td>
-                {[
-                  ['Seuil moyen', s.moyen],
-                  ['Seuil critique', s.critique],
-                  ['Écart', s.ecart],
-                ].map(([nom, valeur]) => (
-                  <td key={nom} style={valeur == null ? { color: 'var(--muted)' } : undefined}>
-                    {valeur == null ? '—' : <input aria-label={`${nom} ${s.kpi}`} defaultValue={valeur} style={champSeuil} />}
-                  </td>
-                ))}
-                <td style={{ color: 'var(--muted)' }}>{s.unites}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
-}
 
 function Regles() {
   const [inactives, setInactives] = useState({ r4: true })
@@ -171,7 +125,8 @@ export default function AdministrationPage() {
       </div>
       {/* US-04 : vrais comptes, modification, désactivation et réactivation */}
       {onglet === 'users' && <GestionComptes />}
-      {onglet === 'seuils' && <Seuils />}
+      {/* US-22 : seuils et paramètres de détection enregistrés en base */}
+      {onglet === 'seuils' && <ConfigurationSeuils />}
       {onglet === 'regles' && <Regles />}
     </>
   )

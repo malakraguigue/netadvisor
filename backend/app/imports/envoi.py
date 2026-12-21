@@ -1,5 +1,6 @@
 """Réception d'un fichier CSV importé et lancement de l'ETL en tâche de fond (US-06)."""
 
+import logging
 import os
 import tempfile
 from pathlib import Path
@@ -7,12 +8,16 @@ from pathlib import Path
 from fastapi import UploadFile
 from sqlalchemy import Engine
 
+from app.anomalies.detection import detecter_import
 from app.etl.chargement import TAILLE_MESSAGE, mettre_a_jour_import
 from app.etl.pipeline import executer_etl
 from app.imports import progression
 
 TAILLE_MAX_OCTETS = 20 * 1024 * 1024  # 20 Mo (RG-IMP-01)
 TAILLE_NOM_FICHIER = 255  # IMPORT_FICHIER.NOM_FICHIER
+STATUTS_AVEC_MESURES = ("REUSSI", "PARTIEL")  # imports dont des mesures ont été chargées
+
+journal = logging.getLogger(__name__)
 
 
 class FichierRefuse(Exception):
@@ -53,6 +58,19 @@ def enregistrer_temporaire(fichier: UploadFile, taille_max: int = TAILLE_MAX_OCT
     return Path(chemin)
 
 
+def detecter_apres_import(moteur: Engine, id_import: int) -> None:
+    """Détection des dépassements de seuils (US-23), dans sa propre transaction.
+
+    Les mesures sont déjà enregistrées : si la détection échoue, l'import reste REUSSI ou PARTIEL
+    et la détection peut être relancée par POST /anomalies/detection/{id_import}.
+    """
+    try:
+        with moteur.begin() as connexion:
+            detecter_import(connexion, id_import)
+    except Exception:
+        journal.exception("Détection des anomalies échouée pour l'import %s", id_import)
+
+
 def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
     """Tâche de fond : ETL complet, puis suppression du fichier temporaire.
 
@@ -60,9 +78,11 @@ def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
     inattendue (par exemple la base devenue injoignable), pour ne pas laisser l'import EN_COURS.
     """
     try:
-        executer_etl(
+        rapport = executer_etl(
             moteur, id_import, chemin, signaler=lambda etape: progression.signaler(id_import, etape)
         )
+        if rapport["statut"] in STATUTS_AVEC_MESURES:
+            detecter_apres_import(moteur, id_import)
     except Exception as erreur:
         try:
             with moteur.begin() as connexion:
