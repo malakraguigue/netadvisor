@@ -8,6 +8,7 @@ from app.auth.routes import router as router_auth
 from app.base_de_donnees import verifier_base
 from app.core.config import get_settings
 from app.etl.routes import router as router_etl
+from app.exports.routes import router as router_exports
 from app.imports.routes import router as router_imports
 from app.imports.routes_envoi import router as router_envoi_imports
 from app.kpi.routes import router as router_kpi
@@ -33,6 +34,7 @@ for router in (
     router_modification_comptes,
     router_imports,
     router_envoi_imports,
+    router_exports,
     router_etl,
     router_kpi,
     router_anomalies,

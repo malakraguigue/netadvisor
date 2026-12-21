@@ -89,6 +89,8 @@ ACCES = [
     ("PATCH", "/utilisateurs/1", {"ADMIN"}),  # US-04 : modifier ou désactiver un compte
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/donnees.csv", {"ANALYSTE", "ADMIN"}),
 ]
 
 

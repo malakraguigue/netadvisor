@@ -1,5 +1,6 @@
 // Appels de l'import CSV (US-06). L'envoi d'un fichier (multipart) ne passe pas par requete()
 // de client.js, qui envoie du JSON : on appelle fetch ici avec le même jeton.
+import { TAILLE_MAX_MO } from '../utils/fichierCsv.js'
 import { CLE_JETON, ErreurApi, EVENEMENT_SESSION_TERMINEE, requete } from './client.js'
 
 const BASE = '/api'
@@ -30,7 +31,7 @@ export async function envoyerFichier(fichier) {
   const messages = {
     401: 'Vous devez être connecté.',
     403: "Vous n'avez pas les droits pour cette action.",
-    413: 'Le fichier dépasse la taille maximale de 50 Mo.',
+    413: `Le fichier dépasse la taille maximale de ${TAILLE_MAX_MO} Mo.`,
   }
   const message = typeof detail === 'string' ? detail : messages[reponse.status] || `Erreur du serveur (${reponse.status}).`
   throw new ErreurApi(reponse.status, message)
