@@ -69,7 +69,11 @@ def routes_de_l_api():
     """Toutes les routes de l'API, lues dans sa documentation OpenAPI (identifiant : 1)."""
     for chemin, operations in app.openapi()["paths"].items():
         for methode in operations:
-            chemin = chemin.replace("{id_import}", "1").replace("{id_utilisateur}", "1")
+            chemin = (
+                chemin.replace("{id_import}", "1")
+                .replace("{id_utilisateur}", "1")
+                .replace("{id_reco}", "1")
+            )
             yield methode.upper(), chemin
 
 
