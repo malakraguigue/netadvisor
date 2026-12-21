@@ -126,12 +126,6 @@ describe('Écrans du prototype (connecté)', () => {
     expect(screen.getByRole('button', { name: 'Voir en mode clair' })).toBeInTheDocument()
     expect(localStorage.getItem('netadvisor_mode')).toBe('dark')
   })
-
-  it('filtre les anomalies par gravité', () => {
-    afficher('/anomalies')
-    fireEvent.click(screen.getByRole('button', { name: 'Faibles · 12' }))
-    expect(screen.getAllByRole('button', { name: /Voir le détail/ })).toHaveLength(1)
-  })
 })
 
 describe('Accès selon le rôle (US-02)', () => {

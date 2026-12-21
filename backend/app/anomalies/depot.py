@@ -1,4 +1,5 @@
-"""Accès Oracle de la détection des dépassements de seuils (US-23).
+"""Accès Oracle des anomalies : détection des dépassements de seuils (US-23) et consultation
+classée par gravité (US-25).
 
 Le compte de l'API n'a pas le droit DELETE sur ANOMALIE : une anomalie qui n'a plus lieu d'être
 passe au statut RESOLUE.
@@ -100,3 +101,67 @@ def resoudre_anomalies(connexion: Connection, ids: list[int]) -> None:
             ),
             [{"id_anomalie": ident} for ident in ids],
         )
+
+
+# --- Consultation (US-25) ---
+
+# Ordre d'affichage : la plus grave d'abord
+ORDRE_GRAVITE = "CASE a.gravite WHEN 'CRITIQUE' THEN 0 WHEN 'MOYENNE' THEN 1 ELSE 2 END"
+
+_CONSULTATION = f"""
+    SELECT a.id_anomalie, a.indicateur, a.type_detection, a.gravite, a.statut,
+           a.valeur_observee, a.valeur_reference, s.operateur, a.date_detection, m.date_mesure,
+           c.code_cellule, t.code_site, r.nom AS region,
+           reco.cause_probable, reco.action_recommandee
+    FROM {SCHEMA}.anomalie a
+    JOIN {SCHEMA}.mesure_kpi m ON m.id_mesure = a.id_mesure
+    JOIN {SCHEMA}.cellule c ON c.id_cellule = m.id_cellule
+    JOIN {SCHEMA}.site t ON t.id_site = c.id_site
+    JOIN {SCHEMA}.region r ON r.id_region = t.id_region
+    LEFT JOIN {SCHEMA}.seuil s ON s.id_seuil = a.id_seuil
+    OUTER APPLY (
+        SELECT rr.cause_probable, rr.action_recommandee
+        FROM {SCHEMA}.recommandation rc
+        JOIN {SCHEMA}.regle_recommandation rr ON rr.id_regle = rc.id_regle
+        WHERE rc.id_anomalie = a.id_anomalie
+        ORDER BY rc.id_reco
+        FETCH FIRST 1 ROW ONLY
+    ) reco
+"""
+
+
+def lister_anomalies(
+    connexion: Connection, statut: str, gravite: str | None, limite: int
+) -> list[dict]:
+    """Anomalies classées par gravité (critique, moyenne, faible), puis de la plus récente
+    mesure à la plus ancienne."""
+    filtre = " AND a.gravite = :gravite" if gravite else ""
+    parametres = {"statut": statut, "limite": limite}
+    if gravite:
+        parametres["gravite"] = gravite
+    lignes = connexion.execute(
+        text(
+            f"{_CONSULTATION} WHERE a.statut = :statut{filtre} "
+            f"ORDER BY {ORDRE_GRAVITE}, m.date_mesure DESC, a.id_anomalie DESC "
+            "FETCH FIRST :limite ROWS ONLY"
+        ),
+        parametres,
+    ).mappings()
+    anomalies = []
+    for ligne in lignes:
+        anomalie = dict(ligne)
+        anomalie["valeur_observee"] = _nombre(anomalie["valeur_observee"])
+        anomalie["valeur_reference"] = _nombre(anomalie["valeur_reference"])
+        anomalies.append(anomalie)
+    return anomalies
+
+
+def compter_par_gravite(connexion: Connection, statut: str) -> dict[str, int]:
+    lignes = connexion.execute(
+        text(
+            f"SELECT gravite, COUNT(*) FROM {SCHEMA}.anomalie WHERE statut = :statut "
+            "GROUP BY gravite"
+        ),
+        {"statut": statut},
+    )
+    return {gravite: nombre for gravite, nombre in lignes}
