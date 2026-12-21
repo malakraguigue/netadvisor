@@ -1,6 +1,8 @@
 -- NetAdvisor : rôles et comptes Oracle (exécuté par SYS dans FREEPDB1)
 -- Arguments : &1 = mot de passe OWNER, &2 = mot de passe APP, &3 = mot de passe LECTURE
 WHENEVER SQLERROR EXIT SQL.SQLCODE
+-- N'affiche pas les commandes après remplacement de &1, &2, &3 (sinon les mots de passe sortent en clair)
+SET VERIFY OFF
 ALTER SESSION SET CONTAINER = FREEPDB1;
 
 CREATE ROLE role_netadvisor_app;

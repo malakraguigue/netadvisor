@@ -52,7 +52,8 @@ describe('Import d’un fichier CSV (US-06)', () => {
     afficher()
     choisir(csv('date_mesure;code_cellule\n2026-12-01 08:00;C001\n'))
     const controles = await screen.findByRole('list', { name: 'Contrôles du fichier' })
-    expect(await within(controles).findByText(/Colonnes manquantes : code_site/)).toBeInTheDocument()
+    expect(await within(controles).findByText('Colonnes manquantes : site, region, trafic, taux_coupure, debit, latence, disponibilite')).toBeInTheDocument()
+    expect(screen.getByText(/^Format attendu/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lancer le traitement' })).toBeDisabled()
   })
 
@@ -90,7 +91,7 @@ describe('Import d’un fichier CSV (US-06)', () => {
     connecte('ANALYSTE')
     vi.spyOn(envoiApi, 'envoyerFichier').mockRejectedValue(new Error('Votre rôle ne permet pas cette action.'))
     afficher()
-    choisir(csv(`${ENTETE}\n`))
+    choisir(csv(`${ENTETE}\n2026-12-01 08:00;C001;S001;Tanger;1;1;1;1;99\n`))
     fireEvent.click(await screen.findByRole('button', { name: 'Lancer le traitement' }))
     await screen.findByText(`${COLONNES_CSV.length} colonnes attendues présentes`)
     fireEvent.click(screen.getByRole('button', { name: 'Lancer le traitement' }))

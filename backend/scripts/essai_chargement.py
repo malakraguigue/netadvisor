@@ -2,7 +2,7 @@
 
     python scripts/essai_chargement.py
 
-Attention : les imports 1 à 4 sont validés (COMMIT) et restent dans la base, comme un vrai import.
+Attention : les imports 1 à 4 et 6 sont validés (COMMIT) et restent dans la base, comme un vrai import.
 L'essai de performance (50 000 lignes) est annulé à la fin (rollback).
 """
 import os
@@ -121,3 +121,46 @@ with moteur.connect() as connexion:
     connexion.rollback()
 print(f"   {nb} mesures fusionnées en {duree:.1f} s (lecture, nettoyage, staging et MERGE)")
 verifier("50 000 lignes en moins d'une minute", nb == 50_000 and duree < 60)
+
+print("6. Mise à jour d'observations déjà en base (RG-ETL-13) : scénario 01, puis scénario 21")
+scenarios = racine / "data" / "NetAdvisor_scenarios_test"
+requete_mesures = text(
+    "SELECT COUNT(*) FROM netadvisor_owner.mesure_kpi m "
+    "JOIN netadvisor_owner.cellule c ON c.id_cellule = m.id_cellule WHERE c.code_cellule LIKE 'CELL\\_%' ESCAPE '\\'"
+)
+requete_journal = text(
+    "SELECT COUNT(*) FROM netadvisor_owner.journal_audit WHERE action = 'MESURE_REMPLACEE'"
+)
+rapport_01 = importer(moteur, scenarios / "01_import_nominal.csv", id_utilisateur)
+with moteur.connect() as connexion:
+    mesures_01 = connexion.execute(requete_mesures).scalar_one()
+    journal_avant = connexion.execute(requete_journal).scalar_one()
+    scores = dict(
+        connexion.execute(text(
+            "SELECT TO_CHAR(m.date_mesure, 'YYYY-MM-DD') || ';' || c.code_cellule, m.score_qos "
+            "FROM netadvisor_owner.mesure_kpi m JOIN netadvisor_owner.cellule c ON c.id_cellule = m.id_cellule "
+            "WHERE m.id_import = :i"
+        ), {"i": rapport_01["id_import"]}).all()
+    )
+print("   01 :", rapport_01["statut"], rapport_01.get("nb_lignes_chargees"), "lignes chargées")
+attendus = {}
+for ligne in (scenarios / "01_import_nominal_scores_attendus.csv").read_text(encoding="utf-8").splitlines()[1:]:
+    valeurs = ligne.split(";")
+    attendus[f"{valeurs[0][:10]};{valeurs[1]}"] = float(valeurs[-1])
+ecarts = [cle for cle, score in attendus.items() if scores.get(cle) is None or abs(float(scores[cle]) - score) > 0.01]
+verifier("50 scores de qualité de service enregistrés, identiques aux attendus (à 0,01 près)",
+         len(attendus) == 50 and not ecarts)
+
+rapport_21 = importer(moteur, scenarios / "21_etl_mise_a_jour.csv", id_utilisateur)
+with moteur.connect() as connexion:
+    mesures_21 = connexion.execute(requete_mesures).scalar_one()
+    journal_apres = connexion.execute(requete_journal).scalar_one()
+    remplacees = connexion.execute(text(
+        "SELECT COUNT(*) FROM netadvisor_owner.mesure_kpi WHERE id_import = :i"
+    ), {"i": rapport_21["id_import"]}).scalar_one()
+print("   21 :", rapport_21["statut"], rapport_21.get("nb_lignes_chargees"), "lignes chargées")
+verifier("statut REUSSI", rapport_21["statut"] == "REUSSI")
+verifier("55 mesures en base (50 + 5 nouvelles)", mesures_01 == 50 and mesures_21 == 55)
+verifier("5 remplacements tracés dans le journal", journal_apres - journal_avant == 5)
+verifier("5 identiques ignorées : seules les 5 remplacées et les 5 nouvelles portent l'import 21",
+         remplacees == 10)

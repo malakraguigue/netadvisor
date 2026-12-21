@@ -7,7 +7,7 @@ import ExportDonnees from '../components/ExportDonnees'
 import { IconeAttention, IconeFichier, IconeImport, IconeValide } from '../components/icons'
 import { peut } from '../droits'
 import { lireSession } from '../session'
-import { COLONNES_CSV, formaterTaille, verifierFichier } from '../utils/fichierCsv'
+import { COLONNES_OFFICIELLES, FORMAT_ATTENDU, TAILLE_MAX_MO, formaterTaille, verifierFichier } from '../utils/fichierCsv'
 
 const INTERVALLE_SUIVI_MS = 1000
 
@@ -204,7 +204,7 @@ export default function ImportPage() {
           >
             <IconeImport taille={44} epaisseur={1.6} couleur="var(--c1)" />
             <span style={{ fontSize: 16, fontWeight: 600 }}>Glissez votre fichier CSV ici</span>
-            <span style={{ fontSize: 13, color: 'var(--muted)' }}>Séparateur point-virgule · UTF-8 · 50 Mo maximum</span>
+            <span style={{ fontSize: 13, color: 'var(--muted)' }}>Séparateur point-virgule · UTF-8 · {TAILLE_MAX_MO} Mo maximum</span>
             <input
               ref={champFichier}
               id="fichier-csv"
@@ -223,7 +223,7 @@ export default function ImportPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--label)' }}>Colonnes attendues</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {COLONNES_CSV.map((c) => (
+              {COLONNES_OFFICIELLES.map((c) => (
                 <span
                   key={c}
                   style={{
@@ -296,6 +296,9 @@ export default function ImportPage() {
               </li>
             ))}
           </ul>
+          {bloque && controles.length > 0 && (
+            <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5 }}>{FORMAT_ATTENDU}</p>
+          )}
           <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
             Un fichier qui échoue à ces contrôles est refusé avant l’ETL : la base n’est pas touchée.
           </p>
