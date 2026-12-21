@@ -60,6 +60,8 @@ def appeler(methode, chemin, role=None):
         options["files"] = {"fichier": ("kpi.csv", CSV, "text/csv")}
     elif (methode, chemin) == ("POST", "/utilisateurs"):
         options["json"] = NOUVEAU_COMPTE
+    elif (methode, chemin) == ("PATCH", "/utilisateurs/1"):
+        options["json"] = {"actif": False}
     return client.request(methode, chemin, **options)
 
 
@@ -67,7 +69,8 @@ def routes_de_l_api():
     """Toutes les routes de l'API, lues dans sa documentation OpenAPI (identifiant : 1)."""
     for chemin, operations in app.openapi()["paths"].items():
         for methode in operations:
-            yield methode.upper(), chemin.replace("{id_import}", "1")
+            chemin = chemin.replace("{id_import}", "1").replace("{id_utilisateur}", "1")
+            yield methode.upper(), chemin
 
 
 @pytest.mark.parametrize(("methode", "chemin"), sorted(set(routes_de_l_api())))
@@ -83,8 +86,11 @@ def test_toute_route_non_publique_exige_un_jeton(methode, chemin):
 ACCES = [
     ("GET", "/utilisateurs", {"ADMIN"}),
     ("POST", "/utilisateurs", {"ADMIN"}),
+    ("PATCH", "/utilisateurs/1", {"ADMIN"}),  # US-04 : modifier ou désactiver un compte
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/donnees.csv", {"ANALYSTE", "ADMIN"}),
 ]
 
 
