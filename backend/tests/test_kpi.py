@@ -186,3 +186,57 @@ def test_par_region(client, monkeypatch):
     assert reponse.status_code == 200
     assert reponse.json()[0]["region"] == "Tanger"
     assert recus == [FiltresKpi(site="S1")]
+
+
+# --- Listes des filtres (US-18) ----------------------------------------------
+
+
+class FausseConnexion:
+    """Renvoie des lignes déjà triées, comme le ferait l'ORDER BY d'Oracle."""
+
+    def __init__(self, lignes):
+        self.lignes = lignes
+
+    def execute(self, requete):
+        return self
+
+    def mappings(self):
+        return self.lignes
+
+
+def test_arborescence_regroupe_cellules_par_site_et_sites_par_region():
+    lignes = [
+        {"region": "Rabat", "code_site": "S3", "nom_site": "Site_Rabat_01", "code_cellule": "C5"},
+        {"region": "Tanger", "code_site": "S1", "nom_site": "Site_Tanger_01", "code_cellule": "C1"},
+        {"region": "Tanger", "code_site": "S1", "nom_site": "Site_Tanger_01", "code_cellule": "C2"},
+        {"region": "Tanger", "code_site": "S2", "nom_site": None, "code_cellule": "C3"},
+    ]
+    assert depot.arborescence(FausseConnexion(lignes)) == [
+        {
+            "region": "Rabat",
+            "sites": [{"code_site": "S3", "nom": "Site_Rabat_01", "cellules": ["C5"]}],
+        },
+        {
+            "region": "Tanger",
+            "sites": [
+                {"code_site": "S1", "nom": "Site_Tanger_01", "cellules": ["C1", "C2"]},
+                {"code_site": "S2", "nom": None, "cellules": ["C3"]},
+            ],
+        },
+    ]
+
+
+def test_arborescence_base_vide():
+    assert depot.arborescence(FausseConnexion([])) == []
+
+
+def test_route_filtres(client, monkeypatch):
+    arbre = [{"region": "Tanger", "sites": [{"code_site": "S1", "nom": None, "cellules": ["C1"]}]}]
+    monkeypatch.setattr(depot, "arborescence", lambda connexion: arbre)
+    reponse = client.get("/kpi/filtres", headers=entetes("RESPONSABLE"))
+    assert reponse.status_code == 200
+    assert reponse.json() == arbre
+
+
+def test_route_filtres_sans_jeton_refusee(client):
+    assert client.get("/kpi/filtres").status_code == 401
