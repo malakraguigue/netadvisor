@@ -69,7 +69,7 @@ def appeler(methode, chemin, role=None):
 
 # Valeur d'exemple de chaque partie variable d'un chemin
 IDENTIFIANTS_EXEMPLE = {
-    "{id_import}": "1", "{id_utilisateur}": "1", "{id_seuil}": "1",
+    "{id_import}": "1", "{id_utilisateur}": "1", "{id_seuil}": "1", "{id_reco}": "1",
     "{code}": "NB_JOURS_HISTORIQUE",
 }
 

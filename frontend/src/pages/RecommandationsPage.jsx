@@ -1,122 +1,211 @@
-import { useState } from 'react'
-import { EnTetePage, Pastille } from '../components/commun'
-import { IconeExport } from '../components/icons'
-import { anomalies, statutsInitiaux } from '../data/demo'
+import { useEffect, useState } from 'react'
+import { EnTetePage } from '../components/commun'
+
+import {
+  genererRecommandations,
+  listerRecommandations,
+  modifierStatut
+} from '../api/recommandations'
 
 const options = [
-  ['todo', 'À traiter', '#C4898E', '#14213D'],
-  ['doing', 'En cours', '#8B6A9F', '#FFFFFF'],
-  ['done', 'Traitée', '#2F6DB0', '#FFFFFF'],
-]
-const notes = {
-  todo: 'Aucune action engagée',
-  doing: 'Action engagée, à vérifier sur le terrain',
-  done: 'Clôturée, gardée dans l’historique',
-}
-const compteurs = [
-  ['todo', 'À traiter', 'var(--rose-bg)', 'var(--rose)'],
-  ['doing', 'En cours', 'var(--violet-bg)', 'var(--violet)'],
-  ['done', 'Traitées', 'var(--blue-bg)', 'var(--blue)'],
+  ['A_TRAITER', 'À traiter'],
+  ['EN_COURS', 'En cours'],
+  ['TRAITEE', 'Traitée']
 ]
 
 export default function RecommandationsPage() {
-  const [statuts, setStatuts] = useState(statutsInitiaux)
-  const compter = (k) => Object.values(statuts).filter((s) => s === k).length
+
+  const [lignes, setLignes] = useState([])
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState('')
+  const [message, setMessage] = useState('')
+  const [filtre, setFiltre] = useState('')
+  const [priorite, setPriorite] = useState('')
+
+  useEffect(() => {
+    let actif = true
+
+    listerRecommandations()
+      .then(data => {
+        if (actif) setLignes(data)
+      })
+      .catch(e => {
+        if (actif) setErreur(e.message)
+      })
+      .finally(() => {
+        if (actif) setChargement(false)
+      })
+
+    return () => {
+      actif = false
+    }
+  }, [])
+
+  async function generer() {
+    setChargement(true)
+    setErreur('')
+    setMessage('')
+
+    try {
+      const resultat = await genererRecommandations()
+
+      setLignes(await listerRecommandations())
+
+      setMessage(
+        `${resultat.nombre_cree} nouvelle(s) recommandation(s).`
+      )
+
+    } catch (e) {
+      setErreur(e.message)
+    } finally {
+      setChargement(false)
+    }
+  }
+
+  async function changer(id, statut) {
+    setChargement(true)
+    setErreur('')
+    setMessage('')
+
+    try {
+      const miseAJour = await modifierStatut(id, statut)
+
+      setLignes(prev =>
+        prev.map(r =>
+          r.id_reco === id ? miseAJour : r
+        )
+      )
+
+      setMessage('Statut enregistré.')
+
+    } catch (e) {
+      setErreur(e.message)
+    } finally {
+      setChargement(false)
+    }
+  }
+
+  const visibles = lignes.filter(r =>
+    (!filtre || r.statut === filtre) &&
+    (!priorite || r.priorite === priorite)
+  )
 
   return (
     <>
       <EnTetePage
         titre="Recommandations"
-        sousTitre="Une cause probable et une action pour chaque anomalie. La décision finale reste au responsable."
-      >
-        <button type="button" className="btn2">
-          <IconeExport /> Exporter
-        </button>
-      </EnTetePage>
+        sousTitre="Causes probables et actions associées aux anomalies."
+      />
 
-      <section aria-label="Suivi des actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-        {compteurs.map(([cle, libelle, fond, texte]) => (
-          <div
-            key={cle}
-            className="card"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: fond, borderColor: 'transparent' }}
-          >
-            <span style={{ fontWeight: 600, color: texte }}>{libelle}</span>
-            <span style={{ fontFamily: 'Poppins, sans-serif', fontSize: 28, fontWeight: 600, color: texte }}>{compter(cle)}</span>
-          </div>
-        ))}
+      <section
+        className="card"
+        style={{
+          display: 'flex',
+          gap: 12,
+          flexWrap: 'wrap'
+        }}
+      >
+        <button
+          className="btn2"
+          disabled={chargement}
+          onClick={generer}
+        >
+          Générer les recommandations
+        </button>
+
+        <select
+          aria-label="Filtrer par statut"
+          value={filtre}
+          onChange={e => setFiltre(e.target.value)}
+        >
+          <option value="">Tous les statuts</option>
+
+          {options.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filtrer par priorité"
+          value={priorite}
+          onChange={e => setPriorite(e.target.value)}
+        >
+          <option value="">Toutes les priorités</option>
+
+          {['HAUTE', 'MOYENNE', 'BASSE'].map(v => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
       </section>
 
-      <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {anomalies.map((r) => (
-          <article key={r.id} className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-            <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <Pastille sev={r.sev} />
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{r.id}</span>
-              </div>
-              <h2 style={{ fontSize: 17, fontWeight: 600, color: 'var(--heading)' }}>
-                {r.kpi} {r.val}
-              </h2>
-              <span style={{ fontSize: 14, color: 'var(--label)' }}>
-                {r.cell} · {r.site}
-              </span>
-            </div>
-            <div style={{ flex: '2 1 320px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span className="lbl">Cause probable</span>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>{r.cause}</p>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span className="lbl">Action recommandée</span>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, fontWeight: 500 }}>{r.action}</p>
-              </div>
-            </div>
-            <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span className="lbl">Statut</span>
-              <div
-                role="group"
-                aria-label={`Statut de ${r.id}`}
-                style={{
-                  display: 'flex',
-                  gap: 4,
-                  flexWrap: 'wrap',
-                  padding: 4,
-                  borderRadius: 10,
-                  background: 'var(--subtle)',
-                  border: '1px solid var(--border)',
-                }}
+      {erreur && <p role="alert">{erreur}</p>}
+
+      {message && <p role="status">{message}</p>}
+
+      {chargement && <p>Chargement…</p>}
+
+      {!chargement && !erreur && visibles.length === 0 && (
+        <p>Aucune recommandation à afficher.</p>
+      )}
+
+      <section
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14
+        }}
+      >
+        {visibles.map(r => (
+          <article className="card" key={r.id_reco}>
+
+            <h2>
+              {r.indicateur} · {r.valeur_observee}
+            </h2>
+
+            <p>
+              Cellule : {r.code_cellule}
+              {' · '}
+              Site : {r.code_site}
+            </p>
+
+            <p>
+              Gravité : {r.gravite}
+              {' · '}
+              Priorité : {r.priorite}
+            </p>
+
+            <p>
+              <strong>Cause probable :</strong>
+              {' '}{r.cause_probable}
+            </p>
+
+            <p>
+              <strong>Action recommandée :</strong>
+              {' '}{r.action_recommandee}
+            </p>
+
+            <label>
+              Statut :
+
+              <select
+                disabled={chargement}
+                value={r.statut}
+                onChange={e =>
+                  changer(r.id_reco, e.target.value)
+                }
               >
-                {options.map(([cle, libelle, fond, texte]) => {
-                  const actif = statuts[r.id] === cle
-                  return (
-                    <button
-                      key={cle}
-                      type="button"
-                      aria-pressed={actif}
-                      onClick={() => setStatuts((s) => ({ ...s, [r.id]: cle }))}
-                      style={{
-                        flex: '1 1 auto',
-                        minHeight: 40,
-                        padding: '0 12px',
-                        borderRadius: 8,
-                        fontFamily: 'inherit',
-                        fontSize: 13,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        transition: 'all .2s',
-                        border: 0,
-                        background: actif ? fond : 'transparent',
-                        color: actif ? texte : 'var(--label)',
-                      }}
-                    >
-                      {libelle}
-                    </button>
-                  )
-                })}
-              </div>
-              <span style={{ fontSize: 12, color: 'var(--muted)' }}>{notes[statuts[r.id]]}</span>
-            </div>
+                {options.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+
           </article>
         ))}
       </section>
