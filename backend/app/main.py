@@ -13,6 +13,7 @@ from app.imports.routes_envoi import router as router_envoi_imports
 from app.kpi.routes import router as router_kpi
 from app.recommandations.routes import router as router_recommandations
 from app.utilisateurs.routes import router as router_utilisateurs
+from app.utilisateurs.routes_modification import router as router_modification_comptes
 
 settings = get_settings()
 
@@ -29,6 +30,7 @@ app.add_middleware(
 for router in (
     router_auth,
     router_utilisateurs,
+    router_modification_comptes,
     router_imports,
     router_envoi_imports,
     router_etl,
