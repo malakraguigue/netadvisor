@@ -116,3 +116,32 @@ def base_vide(connexion: Connection) -> bool:
         ).scalar_one()
         == 0
     )
+
+
+def arborescence(connexion: Connection) -> list[dict]:
+    """Régions, leurs sites et leurs cellules, pour remplir les listes de filtres (US-18).
+
+    Une seule requête : le front a tout l'arbre et restreint les listes sans rappeler l'API
+    (choisir une région limite les sites proposés, choisir un site limite les cellules).
+    """
+    lignes = connexion.execute(
+        text(
+            f"SELECT r.nom AS region, s.code_site, s.nom AS nom_site, c.code_cellule "
+            f"FROM {SCHEMA}.cellule c "
+            f"JOIN {SCHEMA}.site s ON s.id_site = c.id_site "
+            f"JOIN {SCHEMA}.region r ON r.id_region = s.id_region "
+            "ORDER BY r.nom, s.code_site, c.code_cellule"
+        )
+    ).mappings()
+    regions: dict[str, dict] = {}
+    for ligne in lignes:
+        region = regions.setdefault(ligne["region"], {"region": ligne["region"], "sites": {}})
+        site = region["sites"].setdefault(
+            ligne["code_site"],
+            {"code_site": ligne["code_site"], "nom": ligne["nom_site"], "cellules": []},
+        )
+        site["cellules"].append(ligne["code_cellule"])
+    return [
+        {"region": region["region"], "sites": list(region["sites"].values())}
+        for region in regions.values()
+    ]
