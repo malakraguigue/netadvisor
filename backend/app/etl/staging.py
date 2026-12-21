@@ -64,4 +64,5 @@ def charger_staging(connexion: Connection, id_import: int, df: pd.DataFrame) -> 
 def identifiant_utilisateur(connexion: Connection, nom_utilisateur: str) -> int:
     table = Table("utilisateur", MetaData(), schema=SCHEMA, autoload_with=connexion)
     requete = select(table.c.id_utilisateur).where(table.c.nom_utilisateur == nom_utilisateur)
-    return connexion.execute(requete).scalar_one()
+    # int() : Oracle renvoie l'identifiant sous forme de nombre à virgule (1.0)
+    return int(connexion.execute(requete).scalar_one())
