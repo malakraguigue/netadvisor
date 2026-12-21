@@ -14,7 +14,7 @@ ANALYSTE, RESPONSABLE, ADMIN = "ANALYSTE", "RESPONSABLE", "ADMIN"
 # Fonction de l'application → rôles qui y ont accès
 DROITS: dict[str, frozenset[str]] = {
     "tableau_de_bord": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
-    "imports": frozenset({ANALYSTE, ADMIN}),  # import, historique, rapports de qualité
+    "imports": frozenset({ANALYSTE, ADMIN}),  # import, historique, rapports de qualité, export (US-09)
     "anomalies": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
     "recommandations": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
     "administration": frozenset({ADMIN}),  # comptes, seuils, règles
