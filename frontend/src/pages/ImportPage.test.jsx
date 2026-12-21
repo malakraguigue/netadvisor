@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import ImportPage from './ImportPage'
 import * as api from '../api/imports.js'
 import * as envoiApi from '../api/envoiImport.js'
+import * as exportsApi from '../api/exports.js'
 import { ouvrirSession } from '../session'
 import { COLONNES_CSV } from '../utils/fichierCsv'
 
@@ -34,6 +35,8 @@ const RAPPORT = {
 beforeEach(() => {
   localStorage.clear()
   vi.restoreAllMocks()
+  // Carte d'export en bas de la page (US-09) : testée dans ExportDonnees.test.jsx
+  vi.spyOn(exportsApi, 'lireValeursDesFiltres').mockResolvedValue({ regions: [], sites: [], cellules: [] })
 })
 
 describe('Import d’un fichier CSV (US-06)', () => {
@@ -49,7 +52,8 @@ describe('Import d’un fichier CSV (US-06)', () => {
     afficher()
     choisir(csv('date_mesure;code_cellule\n2026-12-01 08:00;C001\n'))
     const controles = await screen.findByRole('list', { name: 'Contrôles du fichier' })
-    expect(await within(controles).findByText(/Colonnes manquantes : code_site/)).toBeInTheDocument()
+    expect(await within(controles).findByText('Colonnes manquantes : site, region, trafic, taux_coupure, debit, latence, disponibilite')).toBeInTheDocument()
+    expect(screen.getByText(/^Format attendu/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lancer le traitement' })).toBeDisabled()
   })
 
@@ -87,7 +91,7 @@ describe('Import d’un fichier CSV (US-06)', () => {
     connecte('ANALYSTE')
     vi.spyOn(envoiApi, 'envoyerFichier').mockRejectedValue(new Error('Votre rôle ne permet pas cette action.'))
     afficher()
-    choisir(csv(`${ENTETE}\n`))
+    choisir(csv(`${ENTETE}\n2026-12-01 08:00;C001;S001;Tanger;1;1;1;1;99\n`))
     fireEvent.click(await screen.findByRole('button', { name: 'Lancer le traitement' }))
     await screen.findByText(`${COLONNES_CSV.length} colonnes attendues présentes`)
     fireEvent.click(screen.getByRole('button', { name: 'Lancer le traitement' }))
