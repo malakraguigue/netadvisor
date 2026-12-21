@@ -92,6 +92,12 @@ resume = get("/kpi/resume")
 verifier("1 080 mesures, base_vide = false", resume["nb_mesures"] == 1080 and not resume["base_vide"])
 
 print("3. Filtres")
+arbre = get("/kpi/filtres")
+cellules = [c for r in arbre for s in r["sites"] for c in s["cellules"]]
+cellules_tanger = [c for r in arbre if r["region"] == "Tanger" for s in r["sites"] for c in s["cellules"]]
+verifier("listes des filtres : 6 régions, 36 cellules dont 6 à Tanger",
+         sorted(r["region"] for r in arbre) == sorted(attendu)
+         and len(cellules) == len(set(cellules)) == 36 and len(cellules_tanger) == 6)
 tanger = get("/kpi/resume?region=Tanger")
 semaine = get("/kpi/resume?debut=2026-11-01&fin=2026-11-07")
 cellule = get("/kpi/resume?region=Tanger&cellule=CELL_001&debut=2026-11-01&fin=2026-11-01")
@@ -112,7 +118,7 @@ print("4. Performance avec 50 000 lignes de plus (scénario 16)")
 rapport = importer("16_performance_50000_lignes.csv")
 print("  ", rapport["statut"], rapport.get("nb_lignes_chargees"), "lignes chargées")
 durees = []
-for chemin in ("/kpi/resume", "/kpi/par-region", "/kpi/resume?region=Tanger&debut=2026-09-01"):
+for chemin in ("/kpi/resume", "/kpi/par-region", "/kpi/filtres", "/kpi/resume?region=Tanger&debut=2026-09-01"):
     debut = time.perf_counter()
     get(chemin)
     durees.append(time.perf_counter() - debut)

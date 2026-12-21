@@ -81,3 +81,21 @@ def par_region(
     """Mêmes KPI, une ligne par région (les unités sont celles de /kpi/resume)."""
     with moteur.connect() as connexion:
         return depot.par_region(connexion, filtres)
+
+
+class SiteFiltre(BaseModel):
+    code_site: str
+    nom: str | None
+    cellules: list[str]
+
+
+class RegionFiltre(BaseModel):
+    region: str
+    sites: list[SiteFiltre]
+
+
+@router.get("/filtres", response_model=list[RegionFiltre])
+def filtres(moteur: Engine = Depends(get_moteur)) -> list[dict]:
+    """Valeurs proposées dans les filtres : régions > sites > cellules (liste vide si base vide)."""
+    with moteur.connect() as connexion:
+        return depot.arborescence(connexion)
