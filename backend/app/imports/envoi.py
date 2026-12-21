@@ -11,7 +11,7 @@ from app.etl.chargement import TAILLE_MESSAGE, mettre_a_jour_import
 from app.etl.pipeline import executer_etl
 from app.imports import progression
 
-TAILLE_MAX_OCTETS = 50 * 1024 * 1024  # 50 Mo
+TAILLE_MAX_OCTETS = 20 * 1024 * 1024  # 20 Mo (RG-IMP-01)
 TAILLE_NOM_FICHIER = 255  # IMPORT_FICHIER.NOM_FICHIER
 
 

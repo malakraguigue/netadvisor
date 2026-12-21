@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import ConfigurationSeuils from '../components/ConfigurationSeuils'
-import { EnTetePage, Pastille } from '../components/commun'
-import { regles, utilisateurs } from '../data/demo'
+import GestionComptes from '../components/GestionComptes'
+import { EnTetePage } from '../components/commun'
+import { regles } from '../data/demo'
 
 const onglets = [
   ['users', 'Utilisateurs et rôles'],
@@ -12,58 +12,6 @@ const onglets = [
 
 const styleSection = { display: 'flex', flexDirection: 'column', gap: 14 }
 const styleBarre = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }
-
-function Utilisateurs() {
-  return (
-    <section className="card fade" style={styleSection}>
-      <div style={styleBarre}>
-        <h2 className="titre-carte">Comptes utilisateurs</h2>
-        <Link to="/utilisateurs" className="btn">
-          Créer un compte
-        </Link>
-      </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table>
-          <thead>
-            <tr>
-              <th>Nom</th>
-              <th>Identifiant</th>
-              <th>Rôle</th>
-              <th>Statut</th>
-              <th>Dernière connexion</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {utilisateurs.map((u) => (
-              <tr key={u.identifiant} style={u.actif ? undefined : { color: 'var(--muted)' }}>
-                <td style={{ fontWeight: 600 }}>{u.nom}</td>
-                <td>{u.identifiant}</td>
-                <td>
-                  <Pastille sev={u.sev}>{u.role}</Pastille>
-                </td>
-                <td>{u.actif ? 'Actif' : 'Désactivé'}</td>
-                <td>{u.connexion}</td>
-                <td>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="btn-petit">
-                      {u.actif ? 'Modifier' : 'Réactiver'}
-                    </button>
-                    {u.actif && !u.protege && (
-                      <button type="button" className="btn-petit" style={{ color: 'var(--rose)' }}>
-                        Désactiver
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  )
-}
 
 function Regles() {
   const [inactives, setInactives] = useState({ r4: true })
@@ -175,7 +123,8 @@ export default function AdministrationPage() {
           )
         })}
       </div>
-      {onglet === 'users' && <Utilisateurs />}
+      {/* US-04 : vrais comptes, modification, désactivation et réactivation */}
+      {onglet === 'users' && <GestionComptes />}
       {/* US-22 : seuils et paramètres de détection enregistrés en base */}
       {onglet === 'seuils' && <ConfigurationSeuils />}
       {onglet === 'regles' && <Regles />}

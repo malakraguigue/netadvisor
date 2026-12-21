@@ -60,6 +60,8 @@ def appeler(methode, chemin, role=None):
         options["files"] = {"fichier": ("kpi.csv", CSV, "text/csv")}
     elif (methode, chemin) == ("POST", "/utilisateurs"):
         options["json"] = NOUVEAU_COMPTE
+    elif (methode, chemin) == ("PATCH", "/utilisateurs/1"):
+        options["json"] = {"actif": False}
     elif chemin.startswith(("/seuils", "/parametres-detection")) and methode != "GET":
         options["json"] = {"valeur": 1}
     return client.request(methode, chemin, **options)
@@ -67,7 +69,8 @@ def appeler(methode, chemin, role=None):
 
 # Valeur d'exemple de chaque partie variable d'un chemin
 IDENTIFIANTS_EXEMPLE = {
-    "{id_import}": "1", "{id_seuil}": "1", "{code}": "NB_JOURS_HISTORIQUE",
+    "{id_import}": "1", "{id_utilisateur}": "1", "{id_seuil}": "1",
+    "{code}": "NB_JOURS_HISTORIQUE",
 }
 
 
@@ -93,6 +96,7 @@ def test_toute_route_non_publique_exige_un_jeton(methode, chemin):
 ACCES = [
     ("GET", "/utilisateurs", {"ADMIN"}),
     ("POST", "/utilisateurs", {"ADMIN"}),
+    ("PATCH", "/utilisateurs/1", {"ADMIN"}),  # US-04 : modifier ou désactiver un compte
     # US-22 : seuils d'alerte et paramètres de détection
     ("GET", "/seuils", {"ADMIN"}),
     ("POST", "/seuils", {"ADMIN"}),
@@ -101,6 +105,8 @@ ACCES = [
     ("PATCH", "/parametres-detection/NB_JOURS_HISTORIQUE", {"ADMIN"}),
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
+    ("GET", "/exports/donnees.csv", {"ANALYSTE", "ADMIN"}),
 ]
 
 
