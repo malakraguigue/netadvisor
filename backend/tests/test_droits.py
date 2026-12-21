@@ -103,6 +103,7 @@ ACCES = [
     ("PATCH", "/seuils/1", {"ADMIN"}),
     ("GET", "/parametres-detection", {"ADMIN"}),
     ("PATCH", "/parametres-detection/NB_JOURS_HISTORIQUE", {"ADMIN"}),
+    ("POST", "/anomalies/detection/1", {"ANALYSTE", "ADMIN"}),  # US-23 : relancer la détection
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
     ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
