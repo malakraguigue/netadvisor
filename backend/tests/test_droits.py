@@ -104,6 +104,7 @@ ACCES = [
     ("GET", "/parametres-detection", {"ADMIN"}),
     ("PATCH", "/parametres-detection/NB_JOURS_HISTORIQUE", {"ADMIN"}),
     ("GET", "/anomalies", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),  # US-25 : anomalies par gravité
+    ("GET", "/anomalies/nombre-actives", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),  # US-26
     ("POST", "/anomalies/detection/1", {"ANALYSTE", "ADMIN"}),  # US-23 : relancer la détection
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),

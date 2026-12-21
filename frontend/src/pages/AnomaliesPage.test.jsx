@@ -34,7 +34,28 @@ const MOYENNE = anomalie(5, 'MOYENNE', 'DEBIT', 6, '<', 10)
 const FAIBLE = anomalie(1, 'FAIBLE', 'TAUX_COUPURE', 2.5, '>', 2)
 const COMPTEURS = { CRITIQUE: 1, MOYENNE: 1, FAIBLE: 1, total: 3 }
 
-const reponse = (anomalies, compteurs = COMPTEURS) => ({ compteurs, anomalies, limite: 500 })
+const reponse = (anomalies, compteurs = COMPTEURS, pages = {}) => ({
+  compteurs,
+  anomalies,
+  total: compteurs.total,
+  page: 1,
+  taille: 50,
+  nb_pages: 1,
+  ...pages,
+})
+
+const LIEUX = [
+  {
+    region: 'Tanger',
+    sites: [
+      { code_site: 'Site_Tanger_01', nom: null, cellules: ['CELL_001', 'CELL_002'] },
+      { code_site: 'Site_Tanger_02', nom: null, cellules: ['CELL_003'] },
+    ],
+  },
+  { region: 'Tétouan', sites: [{ code_site: 'Site_Tetouan_01', nom: null, cellules: ['CELL_005'] }] },
+]
+
+const SANS_FILTRE = { debut: '', fin: '', region: '', site: '', cellule: '', indicateur: '', type_detection: '' }
 
 const afficher = () =>
   render(
@@ -50,6 +71,7 @@ const lignes = async () => {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  vi.spyOn(api, 'lireLieux').mockResolvedValue(LIEUX)
 })
 
 describe('Anomalies classées par gravité (US-25)', () => {
@@ -64,7 +86,7 @@ describe('Anomalies classées par gravité (US-25)', () => {
     expect(rangees[0]).toHaveTextContent('Seuil > 5 %')
     expect(rangees[1]).toHaveTextContent('6 Mbit/s')
     expect(rangees[1]).toHaveTextContent('Seuil < 10 Mbit/s')
-    expect(api.listerAnomalies).toHaveBeenCalledWith('')
+    expect(api.listerAnomalies).toHaveBeenCalledWith({ ...SANS_FILTRE, gravite: '', page: 1 })
   })
 
   it('montre le nombre d’anomalies de chaque gravité', async () => {
@@ -85,7 +107,7 @@ describe('Anomalies classées par gravité (US-25)', () => {
     afficher()
     await lignes()
     await userEvent.click(screen.getByRole('button', { name: 'Moyennes · 1' }))
-    expect(lister).toHaveBeenLastCalledWith('MOYENNE')
+    expect(lister).toHaveBeenLastCalledWith({ ...SANS_FILTRE, gravite: 'MOYENNE', page: 1 })
     expect(await screen.findByRole('button', { name: 'Moyennes · 1' })).toHaveAttribute('aria-pressed', 'true')
     expect(await lignes()).toHaveLength(1)
   })
@@ -110,15 +132,91 @@ describe('Anomalies classées par gravité (US-25)', () => {
     expect(await screen.findByText('Aucune anomalie active.')).toBeInTheDocument()
   })
 
-  it('signale que la liste est limitée aux plus graves', async () => {
-    vi.spyOn(api, 'listerAnomalies').mockResolvedValue(reponse([CRITIQUE], { CRITIQUE: 700, MOYENNE: 0, FAIBLE: 0, total: 700 }))
-    afficher()
-    expect(await screen.findByText('Les 1 anomalies les plus graves sont affichées sur 700.')).toBeInTheDocument()
-  })
-
   it('affiche l’erreur de l’API', async () => {
     vi.spyOn(api, 'listerAnomalies').mockRejectedValue(new ErreurApi(503, 'Base de données injoignable.'))
     afficher()
     expect(await screen.findByRole('alert')).toHaveTextContent('Base de données injoignable.')
+  })
+})
+
+describe('Liste des anomalies actives : filtres et pages (US-26)', () => {
+  it('applique les filtres de lieu, d’indicateur, de type et de période', async () => {
+    const lister = vi.spyOn(api, 'listerAnomalies').mockResolvedValue(reponse([CRITIQUE, MOYENNE, FAIBLE]))
+    afficher()
+    await lignes()
+    const formulaire = screen.getByRole('form', { name: 'Filtres des anomalies' })
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Région'), 'Tanger')
+    // listes en cascade : seulement les sites et cellules de Tanger
+    expect(within(formulaire).getByLabelText('Site')).not.toHaveTextContent('Site_Tetouan_01')
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Site'), 'Site_Tanger_01')
+    expect(within(formulaire).getByLabelText('Cellule')).not.toHaveTextContent('CELL_003')
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Cellule'), 'CELL_002')
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Indicateur'), 'TAUX_COUPURE')
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Type de détection'), 'SEUIL')
+    await userEvent.type(within(formulaire).getByLabelText('Mesures du'), '2026-11-01')
+    await userEvent.type(within(formulaire).getByLabelText('Au'), '2026-11-30')
+    expect(lister).toHaveBeenCalledTimes(1) // rien n'est envoyé avant « Filtrer »
+    await userEvent.click(within(formulaire).getByRole('button', { name: 'Filtrer' }))
+    expect(lister).toHaveBeenLastCalledWith({
+      debut: '2026-11-01',
+      fin: '2026-11-30',
+      region: 'Tanger',
+      site: 'Site_Tanger_01',
+      cellule: 'CELL_002',
+      indicateur: 'TAUX_COUPURE',
+      type_detection: 'SEUIL',
+      gravite: '',
+      page: 1,
+    })
+
+    await userEvent.click(within(formulaire).getByRole('button', { name: 'Réinitialiser' }))
+    expect(lister).toHaveBeenLastCalledWith({ ...SANS_FILTRE, gravite: '', page: 1 })
+    expect(within(formulaire).getByLabelText('Région')).toHaveValue('')
+  })
+
+  it('refuse une période inversée', async () => {
+    const lister = vi.spyOn(api, 'listerAnomalies').mockResolvedValue(reponse([CRITIQUE]))
+    afficher()
+    await lignes()
+    const formulaire = screen.getByRole('form', { name: 'Filtres des anomalies' })
+    await userEvent.type(within(formulaire).getByLabelText('Mesures du'), '2026-11-30')
+    await userEvent.type(within(formulaire).getByLabelText('Au'), '2026-11-01')
+    expect(within(formulaire).getByRole('alert')).toHaveTextContent('antérieure ou égale')
+    expect(within(formulaire).getByRole('button', { name: 'Filtrer' })).toBeDisabled()
+    expect(lister).toHaveBeenCalledTimes(1)
+  })
+
+  it('indique quand aucune anomalie ne correspond aux filtres', async () => {
+    const vide = { CRITIQUE: 0, MOYENNE: 0, FAIBLE: 0, total: 0 }
+    vi.spyOn(api, 'listerAnomalies').mockResolvedValueOnce(reponse([CRITIQUE])).mockResolvedValueOnce(reponse([], vide))
+    afficher()
+    await lignes()
+    const formulaire = screen.getByRole('form', { name: 'Filtres des anomalies' })
+    await userEvent.selectOptions(within(formulaire).getByLabelText('Région'), 'Tétouan')
+    await userEvent.click(within(formulaire).getByRole('button', { name: 'Filtrer' }))
+    expect(await screen.findByText('Aucune anomalie active pour ces filtres.')).toBeInTheDocument()
+  })
+
+  it('passe d’une page à l’autre en gardant les filtres', async () => {
+    const lister = vi
+      .spyOn(api, 'listerAnomalies')
+      .mockResolvedValueOnce(reponse([CRITIQUE, MOYENNE], COMPTEURS, { total: 120, nb_pages: 3 }))
+      .mockResolvedValueOnce(reponse([FAIBLE], COMPTEURS, { total: 120, page: 2, nb_pages: 3 }))
+    afficher()
+    await lignes()
+    const pages = screen.getByRole('navigation', { name: 'Pages des anomalies' })
+    expect(pages).toHaveTextContent('Page 1 sur 3 · 120 anomalies')
+    expect(within(pages).getByRole('button', { name: 'Précédente' })).toBeDisabled()
+    await userEvent.click(within(pages).getByRole('button', { name: 'Suivante' }))
+    expect(lister).toHaveBeenLastCalledWith({ ...SANS_FILTRE, gravite: '', page: 2 })
+    expect(await screen.findByRole('navigation', { name: 'Pages des anomalies' })).toHaveTextContent('Page 2 sur 3')
+    expect(await lignes()).toHaveLength(1)
+  })
+
+  it('n’affiche pas de pagination quand tout tient sur une page', async () => {
+    vi.spyOn(api, 'listerAnomalies').mockResolvedValue(reponse([CRITIQUE]))
+    afficher()
+    await lignes()
+    expect(screen.queryByRole('navigation', { name: 'Pages des anomalies' })).not.toBeInTheDocument()
   })
 })

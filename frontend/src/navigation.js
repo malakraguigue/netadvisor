@@ -9,10 +9,11 @@ import {
 // Entrées du menu, dans l'ordre du prototype.
 // « aussi » : autres pages qui allument la même entrée du menu.
 // « droit » : fonction de la matrice (src/droits.js) ; l'entrée est cachée aux rôles sans accès (US-02).
+// « badgeAnomalies » : affiche le nombre d'anomalies actives, lu dans l'API (US-26).
 export const entreesMenu = [
   { chemin: '/tableau-de-bord', libelle: 'Tableau de bord', Icone: IconeTableauDeBord, droit: 'tableau_de_bord' },
   { chemin: '/import', libelle: 'Import et export', Icone: IconeImport, aussi: ['/imports'], droit: 'imports' },
-  { chemin: '/anomalies', libelle: 'Anomalies', Icone: IconeAnomalies, badge: 22, droit: 'anomalies' },
+  { chemin: '/anomalies', libelle: 'Anomalies', Icone: IconeAnomalies, badgeAnomalies: true, droit: 'anomalies' },
   { chemin: '/recommandations', libelle: 'Recommandations', Icone: IconeRecommandations, droit: 'recommandations' },
   { chemin: '/administration', libelle: 'Administration', Icone: IconeAdministration, aussi: ['/utilisateurs'], droit: 'administration' },
 ]
