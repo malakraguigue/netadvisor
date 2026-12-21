@@ -1,4 +1,4 @@
-"""Lecture des KPI du tableau de bord dans MESURE_KPI (US-17).
+"""Lecture des KPI du tableau de bord dans MESURE_KPI (US-17, US-18, US-19).
 
 Les calculs (sommes, moyennes, arrondis) sont faits par Oracle : seules quelques lignes de
 résultat reviennent à l'API, ce qui tient l'objectif « tableau de bord en moins de 3 s ».
@@ -145,3 +145,45 @@ def arborescence(connexion: Connection) -> list[dict]:
         {"region": region["region"], "sites": list(region["sites"].values())}
         for region in regions.values()
     ]
+
+
+# Granularité des courbes (US-19) -> format Oracle de TRUNC. Valeurs fixes : jamais collées
+# depuis la requête de l'utilisateur.
+GRANULARITES = {"heure": "HH", "jour": "DD"}
+# Proposition à valider par l'Analyse : point horaire si la période couvre 2 jours ou moins,
+# point journalier au-delà.
+JOURS_MAX_HORAIRE = 2
+
+
+def etendue(connexion: Connection, filtres: FiltresKpi) -> tuple:
+    """Première et dernière date des mesures filtrées (None, None si aucune mesure)."""
+    where, parametres = clause_where(filtres)
+    ligne = connexion.execute(
+        text(f"SELECT MIN(m.date_mesure), MAX(m.date_mesure) {_DEPUIS} {where}"), parametres
+    ).one()
+    return ligne[0], ligne[1]
+
+
+def choisir_granularite(debut: date | None, fin: date | None) -> str:
+    """« heure » si la période (bornes incluses) dure JOURS_MAX_HORAIRE jours ou moins."""
+    if debut and fin and (fin - debut).days + 1 <= JOURS_MAX_HORAIRE:
+        return "heure"
+    return "jour"
+
+
+def evolution(connexion: Connection, filtres: FiltresKpi, granularite: str) -> list[dict]:
+    """Un point par heure ou par jour : mêmes indicateurs que le résumé, dans l'ordre du temps."""
+    instant = f"TRUNC(m.date_mesure, '{GRANULARITES[granularite]}')"
+    where, parametres = clause_where(filtres)
+    lignes = (
+        connexion.execute(
+            text(
+                f"SELECT {instant} AS instant, COUNT(*) AS nb_mesures, {_CALCULS} "
+                f"{_DEPUIS} {where} GROUP BY {instant} ORDER BY instant"
+            ),
+            parametres,
+        )
+        .mappings()
+        .all()
+    )
+    return [_nombres(ligne) for ligne in lignes]

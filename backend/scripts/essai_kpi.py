@@ -112,13 +112,24 @@ reponse = client.get("/kpi/resume?debut=2026-11-30&fin=2026-11-01", headers=ente
 verifier("période inversée refusée (422) avec un message",
          reponse.status_code == 422 and "Période invalide" in reponse.json()["detail"])
 
-print("4. Performance avec 50 000 lignes de plus (scénario 16)")
+print("4. Courbes d'évolution")
+mois = get("/kpi/evolution")
+verifier("sans période : 30 points journaliers de 36 mesures",
+         mois["granularite"] == "jour" and len(mois["points"]) == 30
+         and all(p["nb_mesures"] == 36 for p in mois["points"]))
+verifier("somme du trafic des points = trafic total du résumé (à l'arrondi près)",
+         abs(sum(p["trafic_total"] for p in mois["points"]) - resume["trafic_total"]) < 0.01 * 30)
+jour = get("/kpi/evolution?region=Tanger&debut=2026-11-05&fin=2026-11-05")
+verifier("un seul jour : granularité horaire, 6 mesures de Tanger",
+         jour["granularite"] == "heure" and sum(p["nb_mesures"] for p in jour["points"]) == 6)
+
+print("5. Performance avec 50 000 lignes de plus (scénario 16)")
 # Le scénario 16 est prévu pour une base vide : après le 15, ses cellules CELL_007 à CELL_036
 # sont déclarées sur d'autres sites, donc 3 000 lignes sont rejetées (SITE_INCOHERENT, RG-ETL-09).
 rapport = importer("16_performance_50000_lignes.csv")
 print("  ", rapport["statut"], rapport.get("nb_lignes_chargees"), "lignes chargées")
 durees = []
-for chemin in ("/kpi/resume", "/kpi/par-region", "/kpi/filtres", "/kpi/resume?region=Tanger&debut=2026-09-01"):
+for chemin in ("/kpi/resume", "/kpi/par-region", "/kpi/filtres", "/kpi/evolution", "/kpi/resume?region=Tanger&debut=2026-09-01"):
     debut = time.perf_counter()
     get(chemin)
     durees.append(time.perf_counter() - debut)
