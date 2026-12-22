@@ -8,7 +8,7 @@ INSERT INTO role (code, libelle) VALUES ('ADMIN', 'Administrateur');
 
 -- Seuils (valeurs des scénarios de test)
 INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('TAUX_COUPURE', '>', 2, 'FAIBLE');
-INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('TAUX_COUPURE', '>', 3, 'MOYENNE');
+INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('TAUX_COUPURE', '>=', 3, 'MOYENNE');
 INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('TAUX_COUPURE', '>', 5, 'CRITIQUE');
 INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('DEBIT', '<', 10, 'MOYENNE');
 INSERT INTO seuil (indicateur, operateur, valeur, gravite) VALUES ('LATENCE', '>', 100, 'MOYENNE');
