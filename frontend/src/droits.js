@@ -1,12 +1,13 @@
 // Matrice des droits par rôle (US-02), la même que backend/app/securite/matrice.py.
-// PROVISOIRE : déduite des critères de US-02 et du prototype, en attendant la matrice de Dounia.
+// Conforme à la matrice des droits des règles de gestion.
 // Le front cache ce qui n'est pas autorisé ; c'est l'API qui interdit vraiment (403).
 
 const TOUS = ['ANALYSTE', 'RESPONSABLE', 'ADMIN']
 
 export const DROITS = {
   tableau_de_bord: TOUS,
-  imports: ['ANALYSTE', 'ADMIN'], // import, historique, rapports de qualité
+  imports: ['ANALYSTE', 'ADMIN'], // import d'un fichier et export des données
+  historique_imports: TOUS, // historique des imports et rapports de qualité, en lecture
   anomalies: TOUS,
   recommandations: TOUS,
   administration: ['ADMIN'], // comptes, seuils, règles
@@ -15,7 +16,7 @@ export const DROITS = {
 // Page → fonction de la matrice (le premier préfixe qui correspond)
 const PAGES = [
   ['/tableau-de-bord', 'tableau_de_bord'],
-  ['/imports', 'imports'],
+  ['/imports', 'historique_imports'],
   ['/import', 'imports'],
   ['/anomalies', 'anomalies'],
   ['/recommandations', 'recommandations'],

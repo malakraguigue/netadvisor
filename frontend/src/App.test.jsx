@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
+import * as apiImports from './api/imports.js'
 import ModeProvider from './mode/ModeProvider'
 import { DUREE_INACTIVITE_MS, ouvrirSession } from './session'
 
@@ -147,18 +148,16 @@ describe('Accès selon le rôle (US-02)', () => {
     expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Import et export', 'Anomalies', 'Recommandations'])
   })
 
-  it('cache l’import et l’administration au responsable', () => {
+  it('cache l’import et l’administration au responsable, mais lui montre l’historique', () => {
     connecte('RESPONSABLE')
     afficher('/recommandations')
-    expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Anomalies', 'Recommandations'])
+    expect(entreesDuMenu()).toEqual(['Tableau de bord', 'Historique des imports', 'Anomalies', 'Recommandations'])
   })
 
   it.each([
     ['ANALYSTE', '/utilisateurs'],
     ['ANALYSTE', '/administration'],
     ['RESPONSABLE', '/import'],
-    ['RESPONSABLE', '/imports'],
-    ['RESPONSABLE', '/imports/7/rapport'],
     ['RESPONSABLE', '/administration'],
   ])('refuse à %s l’adresse %s tapée à la main', (role, adresse) => {
     connecte(role)
@@ -168,6 +167,48 @@ describe('Accès selon le rôle (US-02)', () => {
       'href',
       role === 'ANALYSTE' ? '/tableau-de-bord' : '/recommandations',
     )
+  })
+
+  // Règles de gestion : historique des imports et rapports de qualité en lecture pour le responsable
+  it('laisse le responsable consulter l’historique et le rapport de qualité', async () => {
+    vi.spyOn(apiImports, 'listerImports').mockResolvedValue([
+      {
+        id_import: 7, nom_fichier: 'kpi_decembre.csv', date_import: '2026-12-14T09:30:00', statut: 'REUSSI',
+        libelle_statut: 'Réussi', importe_par: 'Dounia Khayar', nb_lignes_lues: 50, nb_lignes_chargees: 50,
+        nb_lignes_rejetees: 0,
+      },
+    ])
+    vi.spyOn(apiImports, 'lireRapport').mockResolvedValue({
+      id_import: 7, nom_fichier: 'kpi_decembre.csv', date_import: '2026-12-14T09:30:00', statut: 'REUSSI',
+      libelle_statut: 'Réussi', importe_par: 'Dounia Khayar', nb_lignes_lues: 50, nb_lignes_chargees: 50,
+      nb_lignes_rejetees: 0, nb_lignes_corrigees: 0, nb_doublons: 0, nb_valeurs_manquantes: 0,
+      colonnes_ignorees: null, message_erreur: null,
+      controle: { applicable: true, lignes_lues: 50, chargees_rejetees_doublons: 50, coherent: true, nb_lignes_non_chargees: 0 },
+    })
+    vi.spyOn(apiImports, 'listerRejets').mockResolvedValue([])
+    connecte('RESPONSABLE')
+    afficher('/imports')
+    expect(screen.getByRole('heading', { name: 'Historique des imports', level: 1 })).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('link', { name: 'Rapport de kpi_decembre.csv' }))
+    expect(await screen.findByRole('heading', { name: 'Rapport de qualité', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText(/kpi_decembre\.csv · importé le/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Accès non autorisé' })).not.toBeInTheDocument()
+  })
+
+  it('ne montre au responsable ni le formulaire d’import ni l’export', () => {
+    connecte('RESPONSABLE')
+    afficher('/imports')
+    const menu = within(screen.getByRole('navigation', { name: 'Menu principal' }))
+    expect(menu.queryByRole('link', { name: /Import et export/ })).not.toBeInTheDocument()
+    expect(menu.getByRole('link', { name: /Historique des imports/ })).toHaveAttribute('href', '/imports')
+    expect(screen.queryByRole('button', { name: /Exporter/ })).not.toBeInTheDocument()
+  })
+
+  it('garde une seule entrée « Import et export » pour l’analyste, qui couvre l’historique', () => {
+    connecte('ANALYSTE')
+    afficher('/imports')
+    expect(entreesDuMenu()).not.toContain('Historique des imports')
+    expect(screen.getByRole('link', { name: /Import et export/ })).toHaveClass('actif')
   })
 
   it('laisse l’analyste ouvrir l’import', () => {

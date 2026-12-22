@@ -1,4 +1,9 @@
-"""Historique des imports et rapport de qualité (US-16 / SCRUM-33), pour tout utilisateur connecté."""
+"""Historique des imports et rapport de qualité (US-16 / SCRUM-33), en lecture.
+
+Accès : analyste, responsable technique et administrateur (fonction « historique_imports » de
+la matrice des droits, app/securite/matrice.py). L'import lui-même reste réservé à l'analyste et
+à l'administrateur (routes_envoi.py).
+"""
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -8,9 +13,13 @@ from sqlalchemy import Engine
 from app.base_de_donnees import get_moteur
 from app.imports import depot
 from app.imports.rapport import construire_rapport, rapport_en_csv
-from app.securite.dependances import utilisateur_courant
+from app.securite.matrice import exiger_droit
 
-router = APIRouter(prefix="/imports", tags=["imports"], dependencies=[Depends(utilisateur_courant)])
+router = APIRouter(
+    prefix="/imports",
+    tags=["imports"],
+    dependencies=[Depends(exiger_droit("historique_imports"))],
+)
 
 
 class Controle(BaseModel):
