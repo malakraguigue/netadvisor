@@ -1,10 +1,11 @@
-"""Module kpi : Indicateurs du tableau de bord (US-17, filtres de US-18).
+"""Module kpi : Indicateurs du tableau de bord (US-17), filtres (US-18) et courbes (US-19).
 
 Toutes les routes de ce module exigent un jeton valide et un rôle autorisé (US-02, matrice
 dans app/securite/matrice.py), grâce à la dépendance posée sur le routeur.
 """
 
 from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -99,3 +100,38 @@ def filtres(moteur: Engine = Depends(get_moteur)) -> list[dict]:
     """Valeurs proposées dans les filtres : régions > sites > cellules (liste vide si base vide)."""
     with moteur.connect() as connexion:
         return depot.arborescence(connexion)
+
+
+class PointKpi(Indicateurs):
+    instant: datetime  # début de l'heure ou du jour
+
+
+class EvolutionKpi(BaseModel):
+    granularite: Literal["heure", "jour"]
+    unites: dict[str, str]
+    points: list[PointKpi]
+
+
+@router.get("/evolution", response_model=EvolutionKpi)
+def evolution(
+    filtres: FiltresKpi = Depends(filtres_kpi),
+    granularite: Literal["heure", "jour"] | None = Query(
+        None, description="Imposée ; sinon choisie selon la durée de la période"
+    ),
+    moteur: Engine = Depends(get_moteur),
+) -> dict:
+    """Courbes des KPI dans le temps (US-19), avec les mêmes filtres que le résumé.
+
+    Sans granularité imposée : horaire si la période dure 2 jours ou moins, sinon journalière.
+    Une borne absente est remplacée par la date de la première ou dernière mesure filtrée.
+    """
+    with moteur.connect() as connexion:
+        if granularite is None:
+            debut, fin = filtres.debut, filtres.fin
+            if debut is None or fin is None:
+                premiere, derniere = depot.etendue(connexion, filtres)
+                debut = debut or (premiere.date() if premiere else None)
+                fin = fin or (derniere.date() if derniere else None)
+            granularite = depot.choisir_granularite(debut, fin)
+        points = depot.evolution(connexion, filtres, granularite)
+    return {"granularite": granularite, "unites": depot.UNITES, "points": points}
