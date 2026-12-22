@@ -12,6 +12,7 @@ from app.anomalies.detection import detecter_import
 from app.etl.chargement import TAILLE_MESSAGE, mettre_a_jour_import
 from app.etl.pipeline import executer_etl
 from app.imports import progression
+from app.recommandations.depot import generer as generer_recommandations
 
 TAILLE_MAX_OCTETS = 20 * 1024 * 1024  # 20 Mo (RG-IMP-01)
 TAILLE_NOM_FICHIER = 255  # IMPORT_FICHIER.NOM_FICHIER
@@ -71,6 +72,20 @@ def detecter_apres_import(moteur: Engine, id_import: int) -> None:
         journal.exception("Détection des anomalies échouée pour l'import %s", id_import)
 
 
+def recommander_apres_detection(moteur: Engine, id_import: int) -> None:
+    """Recommandations des anomalies actives qui n'en ont pas encore (RG-REC-01), dans une
+    transaction séparée de la détection.
+
+    Si la génération échoue, les anomalies restent enregistrées et l'import garde son statut ;
+    elle peut être relancée par POST /recommandations/generer.
+    """
+    try:
+        with moteur.begin() as connexion:
+            generer_recommandations(connexion)
+    except Exception:
+        journal.exception("Génération des recommandations échouée après l'import %s", id_import)
+
+
 def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
     """Tâche de fond : ETL complet, puis suppression du fichier temporaire.
 
@@ -83,6 +98,7 @@ def traiter_import(moteur: Engine, id_import: int, chemin: Path) -> None:
         )
         if rapport["statut"] in STATUTS_AVEC_MESURES:
             detecter_apres_import(moteur, id_import)
+            recommander_apres_detection(moteur, id_import)
     except Exception as erreur:
         try:
             with moteur.begin() as connexion:
