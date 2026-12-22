@@ -34,7 +34,7 @@ SEUILS = [
     {
         "id_seuil": 2,
         "indicateur": "TAUX_COUPURE",
-        "operateur": ">",
+        "operateur": ">=",  # règles de gestion, section 4 : moyenne si ≥ 3 et ≤ 5
         "valeur": 3.0,
         "gravite": "MOYENNE",
     },
@@ -105,7 +105,18 @@ def test_depasse(valeur, operateur, seuil, attendu):
 
 @pytest.mark.parametrize(
     ("valeur", "gravite"),
-    [(1.5, None), (2.5, "FAIBLE"), (4.0, "MOYENNE"), (8.2, "CRITIQUE"), (100.0, "CRITIQUE")],
+    [
+        (1.5, None),
+        (2.0, None),
+        (2.5, "FAIBLE"),
+        (2.99, "FAIBLE"),
+        (3.0, "MOYENNE"),  # 3,00 % pile : moyenne (seuil « >= 3 »)
+        (4.0, "MOYENNE"),
+        (5.0, "MOYENNE"),  # 5,00 % pile : encore moyenne (critique si > 5)
+        (5.01, "CRITIQUE"),
+        (8.2, "CRITIQUE"),
+        (100.0, "CRITIQUE"),
+    ],
 )
 def test_gravite_du_seuil_le_plus_grave(valeur, gravite):
     seuil = seuil_le_plus_grave(valeur, COUPURE)
@@ -341,9 +352,10 @@ class FauxMoteur:
         yield "connexion"
 
 
-def lancer_import(monkeypatch, tmp_path, statut, detecter):
+def lancer_import(monkeypatch, tmp_path, statut, detecter, generer):
     monkeypatch.setattr(envoi, "executer_etl", lambda *a, **k: {"statut": statut})
     monkeypatch.setattr(envoi, "detecter_import", detecter)
+    monkeypatch.setattr(envoi, "generer_recommandations", generer)
     statuts = []
     monkeypatch.setattr(envoi, "mettre_a_jour_import", lambda c, i, s, **k: statuts.append(s))
     chemin = tmp_path / "import.csv"
@@ -353,8 +365,12 @@ def lancer_import(monkeypatch, tmp_path, statut, detecter):
     return statuts
 
 
+def en_panne(*args):
+    raise RuntimeError("ORA-00001")
+
+
 @pytest.mark.parametrize(
-    ("statut", "detection"),
+    ("statut", "lancees"),
     [
         ("REUSSI", True),
         ("PARTIEL", True),
@@ -362,18 +378,34 @@ def lancer_import(monkeypatch, tmp_path, statut, detecter):
         ("REFUSE", False),
     ],
 )
-def test_detection_apres_import(monkeypatch, tmp_path, statut, detection):
+def test_detection_puis_recommandations_apres_import(monkeypatch, tmp_path, statut, lancees):
     appels = []
-    lancer_import(monkeypatch, tmp_path, statut, lambda c, i: appels.append((c, i)))
-    assert appels == ([("connexion", 7)] if detection else [])
+    lancer_import(
+        monkeypatch,
+        tmp_path,
+        statut,
+        lambda c, i: appels.append(("detection", c, i)),
+        lambda c: appels.append(("recommandations", c)),
+    )
+    attendus = [("detection", "connexion", 7), ("recommandations", "connexion")]
+    assert appels == (attendus if lancees else [])
 
 
 def test_detection_en_panne_ne_change_pas_le_statut_de_l_import(monkeypatch, tmp_path):
-    def en_panne(connexion, id_import):
-        raise RuntimeError("ORA-00001")
+    generees = []
+    statuts = lancer_import(monkeypatch, tmp_path, "REUSSI", en_panne, generees.append)
+    assert statuts == []  # aucun passage en ECHEC : les mesures sont bien chargées
+    assert generees == ["connexion"]  # les recommandations sont tout de même tentées
 
-    # aucun passage en ECHEC : les mesures sont bien chargées
-    assert lancer_import(monkeypatch, tmp_path, "REUSSI", en_panne) == []
+
+def test_recommandations_en_panne_gardent_les_anomalies(monkeypatch, tmp_path, caplog):
+    detectees = []
+    statuts = lancer_import(
+        monkeypatch, tmp_path, "REUSSI", lambda c, i: detectees.append(i), en_panne
+    )
+    assert detectees == [7]
+    assert statuts == []  # l'import n'est pas mis en échec
+    assert "Génération des recommandations échouée après l'import 7" in caplog.text
 
 
 # --- API ---

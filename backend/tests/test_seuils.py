@@ -21,7 +21,7 @@ def s(operateur, valeur, gravite):
 
 
 def test_seuils_de_depart_coherents():
-    coupure = [s(">", 2, "FAIBLE"), s(">", 3, "MOYENNE"), s(">", 5, "CRITIQUE")]
+    coupure = [s(">", 2, "FAIBLE"), s(">=", 3, "MOYENNE"), s(">", 5, "CRITIQUE")]
     assert erreur_coherence(coupure) is None
     assert erreur_coherence([s("<", 99, "MOYENNE"), s("<", 95, "CRITIQUE")]) is None
 
@@ -90,7 +90,7 @@ def test_parametres(code, valeur, valide):
 
 DEPART = [
     ("TAUX_COUPURE", ">", 2, "FAIBLE"),
-    ("TAUX_COUPURE", ">", 3, "MOYENNE"),
+    ("TAUX_COUPURE", ">=", 3, "MOYENNE"),
     ("TAUX_COUPURE", ">", 5, "CRITIQUE"),
     ("DEBIT", "<", 10, "MOYENNE"),
     ("LATENCE", ">", 100, "MOYENNE"),
