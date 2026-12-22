@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listerAnomalies } from '../api/anomalies'
 import { EnTetePage, Pastille } from '../components/commun'
+import FiltresAnomalies from '../components/FiltresAnomalies'
+import { AUCUN_FILTRE, INDICATEURS, TYPES_DETECTION } from '../libellesAnomalies'
 
-// US-25 : anomalies classées par gravité (critiques d'abord, puis moyennes, puis faibles),
-// et de la mesure la plus récente à la plus ancienne. L'ordre vient de l'API.
+// US-26 : anomalies actives, filtrées et par pages.
+// US-25 : classées par gravité (critiques d'abord, puis moyennes, puis faibles), et de la mesure la
+// plus récente à la plus ancienne. L'ordre, les compteurs et les pages viennent de l'API.
 
-const filtres = [
+const boutonsGravite = [
   ['', 'Toutes', 'total'],
   ['CRITIQUE', 'Critiques', 'CRITIQUE'],
   ['MOYENNE', 'Moyennes', 'MOYENNE'],
@@ -16,21 +19,11 @@ const filtres = [
 // Libellé affiché par la pastille (couleurs dans data/demo.js : gravites)
 const pastille = { CRITIQUE: 'Critique', MOYENNE: 'Moyenne', FAIBLE: 'Faible' }
 
-const indicateurs = {
-  TAUX_COUPURE: ['Taux de coupure', '%'],
-  DEBIT: ['Débit moyen', 'Mbit/s'],
-  LATENCE: ['Latence', 'ms'],
-  DISPONIBILITE: ['Disponibilité', '%'],
-  TRAFIC: ['Trafic', 'Go'],
-}
-
-const typesDetection = { SEUIL: 'Seuil', HISTORIQUE: 'Écart historique' }
-
 const nombre = (valeur) => valeur.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
 
-const avecUnite = (valeur, indicateur) => `${nombre(valeur)} ${indicateurs[indicateur]?.[1] ?? ''}`.trim()
+const avecUnite = (valeur, indicateur) => `${nombre(valeur)} ${INDICATEURS[indicateur]?.[1] ?? ''}`.trim()
 
-const libelle = (indicateur) => indicateurs[indicateur]?.[0] ?? indicateur
+const libelle = (indicateur) => INDICATEURS[indicateur]?.[0] ?? indicateur
 
 function reference(a) {
   if (a.valeur_reference === null) return '—'
@@ -55,7 +48,7 @@ function Detail({ a }) {
     <aside className="card" aria-label="Détail de l’anomalie" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>
-          A-{a.id_anomalie} · {typesDetection[a.type_detection] ?? a.type_detection}
+          A-{a.id_anomalie} · {TYPES_DETECTION[a.type_detection] ?? a.type_detection}
         </span>
         <Pastille sev={pastille[a.gravite]} />
       </div>
@@ -101,46 +94,84 @@ function Detail({ a }) {
   )
 }
 
+function Pagination({ page, nbPages, total, onPage }) {
+  if (nbPages <= 1) return null
+  return (
+    <nav aria-label="Pages des anomalies" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, padding: '8px 8px 4px', flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+        Page {page} sur {nbPages} · {total} anomalies
+      </span>
+      <button type="button" className="btn-petit" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Précédente
+      </button>
+      <button type="button" className="btn-petit" disabled={page >= nbPages} onClick={() => onPage(page + 1)}>
+        Suivante
+      </button>
+    </nav>
+  )
+}
+
 export default function AnomaliesPage() {
   const [gravite, setGravite] = useState('')
-  const [donnees, setDonnees] = useState(null) // { compteurs, anomalies, limite }
+  const [filtres, setFiltres] = useState(AUCUN_FILTRE)
+  const [page, setPage] = useState(1)
+  const [donnees, setDonnees] = useState(null) // { compteurs, anomalies, total, page, taille, nb_pages }
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState('')
   const [choisie, setChoisie] = useState(null)
 
   useEffect(() => {
     let actif = true
-    listerAnomalies(gravite)
+    listerAnomalies({ ...filtres, gravite, page })
       .then((reponse) => actif && setDonnees(reponse))
       .catch((e) => actif && setErreur(e.message))
       .finally(() => actif && setChargement(false))
     return () => {
       actif = false
     }
-  }, [gravite])
+  }, [gravite, filtres, page])
 
-  const filtrer = (cle) => {
-    if (cle === gravite) return
+  // Toute nouvelle recherche : chargement, retour à la première page sauf changement de page
+  const recharger = () => {
     setChargement(true)
     setErreur('')
     setChoisie(null)
+  }
+
+  const filtrer = (cle) => {
+    if (cle === gravite) return
+    recharger()
     setGravite(cle)
+    setPage(1)
+  }
+
+  const appliquerFiltres = (nouveaux) => {
+    recharger()
+    setFiltres({ ...nouveaux })
+    setPage(1)
+  }
+
+  const changerPage = (numero) => {
+    recharger()
+    setPage(numero)
   }
 
   const lignes = donnees?.anomalies ?? []
   const sel = lignes.find((a) => a.id_anomalie === choisie) ?? lignes[0]
   const compteurs = donnees?.compteurs
-  const nbFiltre = compteurs ? compteurs[gravite || 'total'] : 0
+  const filtresActifs = Object.values(filtres).some(Boolean)
 
   return (
     <>
       <EnTetePage
         titre="Anomalies"
-        sousTitre="Classées par gravité : critiques d’abord, puis moyennes et faibles, de la mesure la plus récente à la plus ancienne."
+        sousTitre="Anomalies actives, classées par gravité : critiques d’abord, puis moyennes et faibles, de la mesure la plus récente à la plus ancienne."
       />
 
+      <FiltresAnomalies appliques={filtres} onAppliquer={appliquerFiltres} />
+
       <div role="group" aria-label="Filtrer par gravité" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {filtres.map(([cle, nom, compteur]) => {
+        {boutonsGravite.map(([cle, nom, compteur]) => {
           const actif = cle === gravite
           return (
             <button
@@ -177,18 +208,14 @@ export default function AnomaliesPage() {
 
       {!chargement && !erreur && lignes.length === 0 && (
         <p style={{ margin: 0, color: 'var(--muted)' }}>
-          {gravite ? `Aucune anomalie active de gravité ${pastille[gravite].toLowerCase()}.` : 'Aucune anomalie active.'}
+          {gravite ? `Aucune anomalie active de gravité ${pastille[gravite].toLowerCase()}` : 'Aucune anomalie active'}
+          {filtresActifs ? ' pour ces filtres.' : '.'}
         </p>
       )}
 
       {!chargement && !erreur && lignes.length > 0 && (
         <section style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
           <div className="card" style={{ flex: '2 1 560px', minWidth: 0, padding: '8px 8px 4px' }}>
-            {nbFiltre > lignes.length && (
-              <p style={{ margin: '8px 8px 4px', fontSize: 13, color: 'var(--muted)' }}>
-                Les {lignes.length} anomalies les plus graves sont affichées sur {nbFiltre}.
-              </p>
-            )}
             <div style={{ overflowX: 'auto' }}>
               <table aria-label="Anomalies classées par gravité">
                 <thead>
@@ -218,7 +245,7 @@ export default function AnomaliesPage() {
                       <td>{libelle(a.indicateur)}</td>
                       <td style={{ fontWeight: 600 }}>{avecUnite(a.valeur_observee, a.indicateur)}</td>
                       <td style={{ color: 'var(--muted)' }}>{reference(a)}</td>
-                      <td style={{ color: 'var(--muted)' }}>{typesDetection[a.type_detection] ?? a.type_detection}</td>
+                      <td style={{ color: 'var(--muted)' }}>{TYPES_DETECTION[a.type_detection] ?? a.type_detection}</td>
                       <td style={{ color: 'var(--muted)' }}>{jour(a.date_mesure)}</td>
                       <td>
                         <button
@@ -235,6 +262,7 @@ export default function AnomaliesPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination page={donnees.page} nbPages={donnees.nb_pages} total={donnees.total} onPage={changerPage} />
           </div>
 
           <Detail a={sel} />

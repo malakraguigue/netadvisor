@@ -4,6 +4,7 @@ import { BoutonMode } from './commun'
 import { IconeNotifications, IconeRecherche } from './icons'
 import { accueilDuRole, entreesMenu, initiales, roles } from '../navigation'
 import useSuiviSession from '../hooks/useSuiviSession'
+import useNombreAnomalies from '../hooks/useNombreAnomalies'
 import AccesRefuse from './AccesRefuse'
 import { peut, peutOuvrir } from '../droits'
 import { fermerSession, lireSession } from '../session'
@@ -23,6 +24,7 @@ export default function Layout() {
   // (tapée à la main ou gardée en favori) affiche « Accès non autorisé »
   const entreesVisibles = entreesMenu.filter((e) => peut(utilisateur.role, e.droit))
   const autorise = peutOuvrir(utilisateur.role, pathname)
+  const nbAnomalies = useNombreAnomalies(peut(utilisateur.role, 'anomalies'), pathname)
 
   const seDeconnecter = () => {
     fermerSession()
@@ -37,7 +39,7 @@ export default function Layout() {
         </Link>
 
         <div className="menu-liste">
-          {entreesVisibles.map(({ chemin, libelle, Icone, badge, aussi = [] }) => (
+          {entreesVisibles.map(({ chemin, libelle, Icone, badgeAnomalies, aussi = [] }) => (
             <NavLink
               key={chemin}
               to={chemin}
@@ -47,7 +49,7 @@ export default function Layout() {
             >
               <Icone />
               {libelle}
-              {badge && <span className="nav-badge">{badge}</span>}
+              {badgeAnomalies && nbAnomalies > 0 && <span className="nav-badge">{nbAnomalies}</span>}
             </NavLink>
           ))}
         </div>
