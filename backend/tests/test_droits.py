@@ -106,6 +106,11 @@ ACCES = [
     ("GET", "/anomalies", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),  # US-25 : anomalies par gravité
     ("GET", "/anomalies/nombre-actives", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),  # US-26
     ("POST", "/anomalies/detection/1", {"ANALYSTE", "ADMIN"}),  # US-23 : relancer la détection
+    # Historique des imports et rapports de qualité : en lecture pour les trois rôles
+    ("GET", "/imports", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),
+    ("GET", "/imports/1/rapport", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),
+    ("GET", "/imports/1/rejets", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),
+    ("GET", "/imports/1/rapport.csv", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),
     ("POST", "/imports", {"ANALYSTE", "ADMIN"}),
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
     ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
@@ -123,14 +128,13 @@ def test_acces_selon_le_role(methode, chemin, autorises, role):
         assert code == 403, f"{role} ne devrait pas accéder à {methode} {chemin}"
 
 
-# Historique et rapports de qualité : routes de l'équipe (imports/routes.py), encore ouvertes à
-# tout utilisateur connecté. Changement demandé à l'équipe ; ces tests passeront après.
-@pytest.mark.xfail(strict=True, reason="en attente : rôle à ajouter dans imports/routes.py")
-@pytest.mark.parametrize("chemin", [
-    "/imports", "/imports/1/rapport", "/imports/1/rejets", "/imports/1/rapport.csv",
-])
-def test_historique_des_imports_refuse_au_responsable(chemin):
-    assert appeler("GET", chemin, "RESPONSABLE").status_code == 403
+# Règles de gestion : le responsable technique consulte l'historique et les rapports de qualité
+# (en lecture), mais il n'importe pas de fichier et n'exporte pas les données.
+@pytest.mark.parametrize(
+    ("methode", "chemin"), [("POST", "/imports"), ("GET", "/exports/donnees.csv")]
+)
+def test_responsable_ni_import_ni_export(methode, chemin):
+    assert appeler(methode, chemin, "RESPONSABLE").status_code == 403
 
 
 def test_jeton_avec_role_inconnu_refuse():
@@ -140,5 +144,6 @@ def test_jeton_avec_role_inconnu_refuse():
 def test_criteres_du_ticket_dans_la_matrice():
     assert not peut("ANALYSTE", "administration")  # pas de gestion des comptes
     assert not peut("RESPONSABLE", "imports")
+    assert peut("RESPONSABLE", "historique_imports")  # en lecture (règles de gestion)
     assert not peut("RESPONSABLE", "administration")
     assert all(peut("ADMIN", fonction) for fonction in DROITS)

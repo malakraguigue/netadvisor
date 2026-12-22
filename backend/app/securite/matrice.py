@@ -1,8 +1,7 @@
 """Matrice des droits par rôle (US-02).
 
-PROVISOIRE : déduite des critères de US-02 et du prototype, en attendant la matrice des droits
-de Dounia. Pour l'adapter, il suffit de modifier DROITS (et la même table côté front :
-frontend/src/droits.js).
+Conforme à la matrice des droits des règles de gestion. Pour l'adapter, il suffit de modifier
+DROITS (et la même table côté front : frontend/src/droits.js).
 
 Codes des rôles : ceux de la table ROLE (ANALYSTE, RESPONSABLE, ADMIN).
 """
@@ -14,7 +13,9 @@ ANALYSTE, RESPONSABLE, ADMIN = "ANALYSTE", "RESPONSABLE", "ADMIN"
 # Fonction de l'application → rôles qui y ont accès
 DROITS: dict[str, frozenset[str]] = {
     "tableau_de_bord": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
-    "imports": frozenset({ANALYSTE, ADMIN}),  # import, historique, rapports de qualité, export (US-09)
+    "imports": frozenset({ANALYSTE, ADMIN}),  # import d'un fichier et export des données (US-09)
+    # historique des imports et rapports de qualité, en lecture
+    "historique_imports": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
     "anomalies": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
     "recommandations": frozenset({ANALYSTE, RESPONSABLE, ADMIN}),
     "administration": frozenset({ADMIN}),  # comptes, seuils, règles

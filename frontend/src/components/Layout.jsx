@@ -22,7 +22,9 @@ export default function Layout() {
 
   // US-02 : le menu ne montre que les fonctions du rôle, et une adresse interdite
   // (tapée à la main ou gardée en favori) affiche « Accès non autorisé »
-  const entreesVisibles = entreesMenu.filter((e) => peut(utilisateur.role, e.droit))
+  const entreesVisibles = entreesMenu.filter(
+    (e) => peut(utilisateur.role, e.droit) && !(e.cacheSi && peut(utilisateur.role, e.cacheSi)),
+  )
   const autorise = peutOuvrir(utilisateur.role, pathname)
   const nbAnomalies = useNombreAnomalies(peut(utilisateur.role, 'anomalies'), pathname)
 
