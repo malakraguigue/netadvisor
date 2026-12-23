@@ -1,7 +1,11 @@
 """Indicateurs dérivés d'une mesure (US-14) : score de qualité de service et variation.
 
-Ces fonctions calculent seulement : les colonnes pour enregistrer le résultat en base restent à
-décider avec le domaine « Données ». L'indice de charge (RG-KPI-04) est calculé à l'affichage.
+- Le score est calculé par l'ETL et enregistré dans MESURE_KPI.score_qos.
+- La variation n'est pas enregistrée : elle est calculée à la lecture, en SQL, par la route
+  GET /kpi/variations (app/kpi/depot.py). Enregistrée, elle deviendrait fausse sans qu'on le voie
+  après l'import de mesures plus anciennes. variation() reste la référence de la formule : un test
+  vérifie que le SQL donne les mêmes valeurs.
+- L'indice de charge (RG-KPI-04) est calculé à l'affichage.
 """
 import pandas as pd
 
