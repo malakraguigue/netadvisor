@@ -1,0 +1,133 @@
+import { useState } from 'react'
+import ConfigurationSeuils from '../components/ConfigurationSeuils'
+import GestionComptes from '../components/GestionComptes'
+import { EnTetePage } from '../components/commun'
+import { regles } from '../data/demo'
+
+const onglets = [
+  ['users', 'Utilisateurs et rôles'],
+  ['seuils', 'Seuils d’alerte'],
+  ['regles', 'Règles de recommandation'],
+]
+
+const styleSection = { display: 'flex', flexDirection: 'column', gap: 14 }
+const styleBarre = { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }
+
+function Regles() {
+  const [inactives, setInactives] = useState({ r4: true })
+  return (
+    <section className="card fade" style={styleSection}>
+      <div style={styleBarre}>
+        <h2 className="titre-carte">Règles de recommandation</h2>
+        <button type="button" className="btn">
+          Ajouter une règle
+        </button>
+      </div>
+      {regles.map((r) => {
+        const active = !inactives[r.id]
+        return (
+          <div
+            key={r.id}
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 16,
+              padding: 16,
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              opacity: active ? 1 : 0.6,
+              transition: 'opacity .2s',
+            }}
+          >
+            <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="lbl">Si</span>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>{r.cond}</span>
+            </div>
+            <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="lbl">Cause probable</span>
+              <span style={{ fontSize: 14 }}>{r.cause}</span>
+            </div>
+            <div style={{ flex: '2 1 260px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span className="lbl" style={{ color: 'var(--violet)' }}>
+                Action proposée
+              </span>
+              <span style={{ fontSize: 14 }}>{r.action}</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={active}
+              aria-label={`Activer la règle : ${r.cause}`}
+              onClick={() => setInactives((s) => ({ ...s, [r.id]: active }))}
+              style={{
+                flex: 'none',
+                width: 52,
+                height: 30,
+                borderRadius: 999,
+                border: 0,
+                padding: 3,
+                cursor: 'pointer',
+                transition: 'background .2s',
+                background: active ? '#2F6DB0' : 'var(--border2)',
+                display: 'flex',
+                justifyContent: active ? 'flex-end' : 'flex-start',
+              }}
+            >
+              <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#FFFFFF', display: 'block' }} />
+            </button>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+export default function AdministrationPage() {
+  const [onglet, setOnglet] = useState('users')
+  return (
+    <>
+      <EnTetePage
+        titre="Administration"
+        sousTitre="Comptes, seuils d’alerte et règles de recommandation, modifiables sans toucher au code."
+      />
+      <div
+        role="tablist"
+        aria-label="Sections d’administration"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 4, borderBottom: '1px solid var(--border)' }}
+      >
+        {onglets.map(([cle, libelle]) => {
+          const actif = cle === onglet
+          return (
+            <button
+              key={cle}
+              type="button"
+              role="tab"
+              aria-selected={actif}
+              onClick={() => setOnglet(cle)}
+              style={{
+                minHeight: 44,
+                padding: '0 18px',
+                border: 0,
+                background: 'transparent',
+                fontFamily: 'inherit',
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: 'pointer',
+                color: actif ? 'var(--heading)' : 'var(--muted)',
+                borderBottom: `3px solid ${actif ? '#2F6DB0' : 'transparent'}`,
+              }}
+            >
+              {libelle}
+            </button>
+          )
+        })}
+      </div>
+      {/* US-04 : vrais comptes, modification, désactivation et réactivation */}
+      {onglet === 'users' && <GestionComptes />}
+      {/* US-22 : seuils et paramètres de détection enregistrés en base */}
+      {onglet === 'seuils' && <ConfigurationSeuils />}
+      {onglet === 'regles' && <Regles />}
+    </>
+  )
+}

@@ -1,0 +1,59 @@
+NetAdvisor - fichier exemple_kpi_reseau.csv
+Lignes erreurs et anomalies injectées volontairement
+Numéros de ligne tels qu'affichés dans un éditeur de texte (ligne 1 = en-tête).
+
+Contenu : 52 lignes de données = 5 cellules x 10 jours (1er au 10 novembre 2026) + 2 doublons.
+Séparateur : point-virgule (;). Décimales : point (.). Dates : AAAA-MM-JJ.
+Colonnes (cahier des charges) : date ; cellule ; site ; region ; trafic ; taux_coupure ; debit ; latence ; disponibilite
+Unités : trafic en Go (volume de données par jour), taux_coupure en %, debit en Mbit/s, latence en ms, disponibilite en %.
+
+1. ERREURS QUE L'ETL DOIT NETTOYER
+
+  - Ligne 10 (CELL_004, 2026-11-02) : case vide : trafic
+  - Ligne 13 : doublon exact de la ligne 12 (CELL_001, 2026-11-03)
+  - Ligne 17 (CELL_005, 03/11/2026) : date dans un autre format : 03/11/2026 au lieu de 2026-11-03
+  - Ligne 19 (CELL_002, 2026-11-04) : valeur impossible : disponibilite = 150 %
+  - Ligne 23 (CELL_001, 2026-11-05) : case vide : latence
+  - Ligne 39 (CELL_002, 2026-11-08) : case vide : debit
+  - Ligne 47 : doublon exact de la ligne 46 (CELL_004, 2026-11-09)
+
+2. ANOMALIES QUE L'APPLICATION DOIT SIGNALER
+
+Anomalies de seuil : 5
+  - Ligne 32 (CELL_005, 2026-11-06) : debit = 4.8 Mbit/s (entre 30 et 39 les autres jours ; seuil : 10 Mbit/s)
+  - Ligne 32 (CELL_005, 2026-11-06) : latence = 135 ms (seuil : 100 ms)
+  - Ligne 35 (CELL_003, 2026-11-07) : taux_coupure = 8.2 % (au lieu de 0.3-1.2 % ; seuil courant : 2 %)
+  - Ligne 40 (CELL_003, 2026-11-08) : taux_coupure = 7.9 % (au lieu de 0.3-1.2 % ; seuil courant : 2 %)
+  - Ligne 45 (CELL_003, 2026-11-09) : taux_coupure = 8.5 % (au lieu de 0.3-1.2 % ; seuil courant : 2 %)
+
+Anomalies d'écart à l'historique : 2 (taux de coupure multiplié par 2 ou plus et d'au moins 2 %,
+par rapport à la moyenne des 7 jours précédents, RG-ANO-04)
+  - Ligne 40 (CELL_003, 2026-11-08) : 7.9 % pour une moyenne de 1.71 % (x 4.6)
+  - Ligne 45 (CELL_003, 2026-11-09) : 8.5 % pour une moyenne de 2.79 % (x 3.1)
+Les lignes 32 et 35 n'ont pas d'anomalie d'écart : moins de 7 jours d'historique.
+
+Recommandation de saturation (RR-01) : CELL_005 le 2026-11-06, car le débit et la latence
+sont en anomalie sur la même cellule.
+
+3. RÉSULTAT ATTENDU APRÈS L'ETL
+
+  - Lignes lues : 52
+  - Doublons supprimés : 2
+  - Dates corrigées : 1
+  - Valeurs manquantes signalées : 3
+  - Lignes rejetées pour valeur impossible : 1 (ligne 19, VALEUR_INVALIDE)
+  - Lignes chargées : 49 (52 = 49 + 1 rejetée + 2 doublons)
+  - Anomalies de seuil détectées ensuite : 5 (3 coupures sur CELL_003, 1 débit et 1 latence sur CELL_005)
+  - Anomalies d'écart détectées ensuite : 2 (coupures sur CELL_003, les 8 et 9 novembre)
+
+
+4. ORIGINE DES VALEURS
+
+Données synthétiques (fictives), calées sur des ordres de grandeur publiés :
+  - debit : 24 à 39 Mbit/s. Opensignal (avril 2025) mesure au Maroc environ
+    22,5 Mbit/s (Orange), 23,2 (inwi) et 31,6 (Maroc Telecom).
+  - latence : 42 à 62 ms. Les tests grand public au Maroc donnent environ 51 à 61 ms en mobile.
+  - taux_coupure : 0,3 à 1,2 %. Seuils courants des régulateurs et des opérateurs : 1 à 2 %
+    (ex. NTRA Égypte : 2 %).
+  - disponibilite : 99,85 à 100 %. Objectif courant : plus de 99,9 %.
+  - trafic : ordres de grandeur repris des exemples de la cheffe d'équipe (pas de source publique par cellule).
