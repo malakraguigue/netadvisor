@@ -1,12 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { lireEvolution, lireResume } from '../api/kpi'
 import { EnTetePage, Pastille } from '../components/commun'
-import { IconeExport, IconeImport } from '../components/icons'
-import { cellulesFaibles, libellesKpi, periodes } from '../data/demo'
+import FiltresTableauDeBord from '../components/FiltresTableauDeBord'
+import GraphiquesEvolution from '../components/GraphiquesEvolution'
+import { IconeImport } from '../components/icons'
+import { cellulesFaibles } from '../data/demo'
+import { peut } from '../droits'
+import { KPI_TABLEAU_DE_BORD, nombre } from '../libellesKpi'
+import { lireSession } from '../session'
 
-const XS = [48, 143, 237, 332, 427, 521, 616]
-const y = (v) => Math.round((210 - (v - 1) * 95) * 10) / 10
-const points = (serie) => serie.map((v, i) => `${XS[i]},${y(v)}`).join(' ')
+// US-17 : KPI principaux avec leur unité, selon la période et les filtres.
+// US-18 : filtres période, région, site et cellule (components/FiltresTableauDeBord.jsx).
+// US-19 : un graphique d'évolution par KPI (components/GraphiquesEvolution.jsx).
+// Les valeurs sont calculées par l'API (/kpi/resume, /kpi/evolution) : aucun calcul ici.
+// L'encart des anomalies et le classement des cellules sont encore des données de démonstration.
 
 const resumeAnomalies = [
   ['Critiques', 3, 'var(--rose-bg)', 'var(--rose)'],
@@ -14,177 +22,156 @@ const resumeAnomalies = [
   ['Faibles', 12, 'var(--blue-bg)', 'var(--blue)'],
 ]
 
-function Legende({ trait, children }) {
+const SANS_LIEU = { region: '', site: '', cellule: '' }
+
+// RG-DSH-01 : par défaut, la semaine qui se termine à la date de la dernière mesure chargée
+// (et non à la date du jour). derniereMesure : « 2026-11-30T00:00:00 ».
+function periodeParDefaut(derniereMesure) {
+  const fin = derniereMesure.slice(0, 10)
+  const debut = new Date(`${fin}T00:00:00Z`)
+  debut.setUTCDate(debut.getUTCDate() - 6)
+  return { debut: debut.toISOString().slice(0, 10), fin, ...SANS_LIEU }
+}
+
+// « 2026-11-30 » ou « 2026-11-30T08:00:00 » -> « 30/11/2026 »
+const jour = (valeur) => new Date(`${valeur.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR')
+
+function sousTitre(filtres, resume) {
+  if (!resume) return 'Indicateurs clés du réseau'
+  const debut = filtres.debut || resume.premiere_mesure
+  const fin = filtres.fin || resume.derniere_mesure
+  const periode = debut && fin ? `Du ${jour(debut)} au ${jour(fin)}` : 'Toute la période'
+  const mesures = `${resume.nb_mesures.toLocaleString('fr-FR')} mesure${resume.nb_mesures > 1 ? 's' : ''}`
+  return `${periode} · ${mesures}`
+}
+
+function CartesKpi({ resume }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-      <span style={{ width: 14, display: 'inline-block', ...trait }} />
-      {children}
-    </span>
+    <section aria-label="Indicateurs clés" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
+      {KPI_TABLEAU_DE_BORD.map(({ cle, libelle, calcul }) => {
+        const valeur = resume[cle]
+        const unite = resume.unites?.[cle] ?? ''
+        return (
+          <div key={cle} className="card" role="group" aria-label={libelle} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>{libelle}</span>
+            <span style={{ fontFamily: 'Poppins, sans-serif', fontSize: 28, fontWeight: 600, color: 'var(--text)' }}>
+              {valeur === null || valeur === undefined ? '—' : `${nombre(valeur)} ${unite}`}
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--blue)' }}>{calcul}</span>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function BaseVide({ peutImporter }) {
+  return (
+    <section className="card" role="status" style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
+      <h2 className="titre-carte">Aucune donnée chargée</h2>
+      {peutImporter ? (
+        <>
+          <p style={{ margin: 0 }}>Importez un premier fichier CSV de mesures pour remplir le tableau de bord.</p>
+          <Link to="/import" className="btn">
+            <IconeImport /> Importer un fichier
+          </Link>
+        </>
+      ) : (
+        <p style={{ margin: 0 }}>
+          Le tableau de bord se remplira dès qu’un analyste ou l’administrateur aura importé un premier fichier de mesures.
+        </p>
+      )}
+    </section>
   )
 }
 
 export default function TableauDeBordPage() {
-  const [periode, setPeriode] = useState('7j')
-  const p = periodes[periode]
+  const peutImporter = peut(lireSession()?.utilisateur?.role, 'imports')
+  const [parDefaut, setParDefaut] = useState(null) // filtres remis par « Réinitialiser »
+  const [filtres, setFiltres] = useState(null) // filtres appliqués
+  const [donnees, setDonnees] = useState(null) // { resume, evolution }
+  const [baseVide, setBaseVide] = useState(false)
+  const [chargement, setChargement] = useState(true)
+  const [erreur, setErreur] = useState('')
+
+  // Premier appel sans filtre : base vide, ou date de la dernière mesure pour la période par défaut
+  useEffect(() => {
+    let actif = true
+    lireResume({})
+      .then((resume) => {
+        if (!actif) return
+        if (resume.base_vide || !resume.derniere_mesure) {
+          setBaseVide(true)
+          setChargement(false)
+          return
+        }
+        const defaut = periodeParDefaut(resume.derniere_mesure)
+        setParDefaut(defaut)
+        setFiltres(defaut)
+      })
+      .catch((e) => {
+        if (!actif) return
+        setErreur(e.message)
+        setChargement(false)
+      })
+    return () => {
+      actif = false
+    }
+  }, [])
+
+  // Toute application des filtres met à jour les cartes et les graphiques (US-18)
+  useEffect(() => {
+    if (!filtres) return undefined
+    let actif = true
+    Promise.all([lireResume(filtres), lireEvolution(filtres)])
+      .then(([resume, evolution]) => actif && setDonnees({ resume, evolution }))
+      .catch((e) => actif && setErreur(e.message))
+      .finally(() => actif && setChargement(false))
+    return () => {
+      actif = false
+    }
+  }, [filtres])
+
+  const appliquer = (nouveaux) => {
+    setChargement(true)
+    setErreur('')
+    setFiltres({ ...nouveaux })
+  }
 
   return (
     <>
-      <EnTetePage titre="Tableau de bord" sousTitre="Données de test · dernier import le 05/12/2026 à 08:00">
-        <div
-          role="group"
-          aria-label="Période"
-          style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)' }}
-        >
-          {Object.entries(periodes).map(([cle, def]) => {
-            const actif = cle === periode
-            return (
-              <button
-                key={cle}
-                type="button"
-                aria-pressed={actif}
-                onClick={() => setPeriode(cle)}
-                style={{
-                  minHeight: 36,
-                  padding: '0 14px',
-                  border: 0,
-                  borderRadius: 8,
-                  fontFamily: 'inherit',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: actif ? '#2F6DB0' : 'transparent',
-                  color: actif ? '#FFFFFF' : 'var(--label)',
-                }}
-              >
-                {def.bouton}
-              </button>
-            )
-          })}
-        </div>
-        <button type="button" className="btn2">
-          <IconeExport /> Exporter
-        </button>
-        <Link to="/import" className="btn">
-          <IconeImport /> Importer
-        </Link>
+      <EnTetePage titre="Tableau de bord" sousTitre={sousTitre(filtres ?? {}, donnees?.resume)}>
+        {peutImporter && (
+          <Link to="/import" className="btn">
+            <IconeImport /> Importer
+          </Link>
+        )}
       </EnTetePage>
 
-      <section
-        className="card"
-        aria-label="Filtres"
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, alignItems: 'end', padding: '16px 20px' }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor="f-region">Région</label>
-          <select id="f-region">
-            <option>Toutes les régions</option>
-            <option>Tanger-Tétouan-Al Hoceïma</option>
-            <option>Casablanca-Settat</option>
-            <option>Rabat-Salé-Kénitra</option>
-          </select>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor="f-site">Site</label>
-          <select id="f-site">
-            <option>Tous les sites</option>
-            <option>Tanger Médina</option>
-            <option>Tétouan Centre</option>
-          </select>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor="f-cellule">Cellule</label>
-          <select id="f-cellule">
-            <option>Toutes les cellules</option>
-            <option>TNG-0412-A</option>
-          </select>
-        </div>
-        <button type="button" className="btn" style={{ background: 'var(--side)' }}>
-          Appliquer les filtres
-        </button>
-      </section>
+      {parDefaut && <FiltresTableauDeBord appliques={filtres} parDefaut={parDefaut} onAppliquer={appliquer} />}
 
-      <section aria-label="Indicateurs clés" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 16 }}>
-        {libellesKpi.map((libelle, i) => {
-          const mauvais = i === 1 && p.alerte
-          return (
-            <div
-              key={libelle}
-              className="card"
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                borderColor: mauvais ? '#C4898E' : 'var(--border)',
-                background: mauvais ? 'var(--rose-bg)' : 'var(--surface)',
-              }}
-            >
-              <span style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>{libelle}</span>
-              <span
-                style={{ fontFamily: 'Poppins, sans-serif', fontSize: 28, fontWeight: 600, color: mauvais ? 'var(--rose)' : 'var(--text)' }}
-              >
-                {p.k[i]}
-              </span>
-              <span
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: mauvais ? 'var(--rose)' : i === 1 ? 'var(--violet)' : 'var(--blue)',
-                }}
-              >
-                {p.d[i]}
-              </span>
-            </div>
-          )
-        })}
-      </section>
+      {erreur && (
+        <p role="alert" className="card" style={{ margin: 0, color: 'var(--rose)', fontWeight: 600 }}>
+          {erreur}
+        </p>
+      )}
+
+      {baseVide && <BaseVide peutImporter={peutImporter} />}
+
+      {chargement && !erreur && (
+        <p role="status" style={{ margin: 0, color: 'var(--muted)' }}>
+          Chargement des indicateurs…
+        </p>
+      )}
+
+      {donnees && !chargement && !erreur && (
+        <>
+          <CartesKpi resume={donnees.resume} />
+          <GraphiquesEvolution evolution={donnees.evolution} />
+        </>
+      )}
 
       <section style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-        <div className="card" style={{ flex: '2 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-            <h2 className="titre-carte">Taux de coupure d&apos;appels · {p.label}</h2>
-            <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--muted)' }}>
-              <Legende trait={{ height: 3, background: 'var(--c1)' }}>Réseau</Legende>
-              <Legende trait={{ height: 3, background: 'var(--c2)' }}>Région Tanger</Legende>
-              <Legende trait={{ height: 0, borderTop: '2px dashed var(--c3)' }}>Seuil 2 %</Legende>
-            </div>
-          </div>
-          <svg
-            viewBox="0 0 640 240"
-            role="img"
-            aria-label={`Taux de coupure sur ${p.label} : ${p.k[1]} pour le réseau`}
-            style={{ width: '100%', height: 'auto' }}
-          >
-            <g style={{ stroke: 'var(--grid)' }} strokeWidth="1">
-              {[20, 67.5, 162.5, 210].map((ly) => (
-                <line key={ly} x1="40" y1={ly} x2="630" y2={ly} />
-              ))}
-            </g>
-            <g fontSize="11" fontFamily="Inter, sans-serif" style={{ fill: 'var(--muted)' }}>
-              {[
-                ['3 %', 24],
-                ['2,5 %', 71],
-                ['2 %', 119],
-                ['1,5 %', 166],
-                ['1 %', 214],
-              ].map(([t, ty]) => (
-                <text key={t} x="0" y={ty}>
-                  {t}
-                </text>
-              ))}
-              {p.xl.map((t, i) => (
-                <text key={i} x={XS[i]} y="232" textAnchor="middle">
-                  {t}
-                </text>
-              ))}
-            </g>
-            <line x1="40" y1="115" x2="630" y2="115" style={{ stroke: 'var(--c3)' }} strokeWidth="1.5" strokeDasharray="6 5" />
-            <polyline points={points(p.net)} fill="none" style={{ stroke: 'var(--c1)' }} strokeWidth="3" strokeLinejoin="round" />
-            <polyline points={points(p.reg)} fill="none" style={{ stroke: 'var(--c2)' }} strokeWidth="3" strokeLinejoin="round" />
-            <circle cx="616" cy={y(p.net[6])} r="5" style={{ fill: 'var(--c1)' }} />
-            <circle cx="616" cy={y(p.reg[6])} r="5" style={{ fill: 'var(--c2)' }} />
-          </svg>
-        </div>
-
         <div className="card" style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h2 className="titre-carte">Anomalies actives</h2>
           {resumeAnomalies.map(([libelle, nombre, fond, texte]) => (
