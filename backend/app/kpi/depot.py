@@ -1,4 +1,4 @@
-"""Lecture des KPI du tableau de bord dans MESURE_KPI (US-17, US-18, US-19).
+"""Lecture des KPI du tableau de bord dans MESURE_KPI (US-17, US-18, US-19) et variation (US-14).
 
 Les calculs (sommes, moyennes, arrondis) sont faits par Oracle : seules quelques lignes de
 résultat reviennent à l'API, ce qui tient l'objectif « tableau de bord en moins de 3 s ».
@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.etl.staging import SCHEMA
+from app.exports.depot import Filtres
 
 # Indicateur renvoyé par l'API -> (expression SQL, unité)
 INDICATEURS = {
@@ -187,3 +188,55 @@ def evolution(connexion: Connection, filtres: FiltresKpi, granularite: str) -> l
         .all()
     )
     return [_nombres(ligne) for ligne in lignes]
+
+
+# Variation (US-14, RG-KPI-03) : indicateur demandé -> colonne de MESURE_KPI. Valeurs fixes :
+# le nom de colonne n'est jamais pris tel quel dans la requête de l'utilisateur.
+COLONNES_VARIATION = {
+    "trafic": "trafic_go",
+    "taux_coupure": "taux_coupure_pct",
+    "debit": "debit_mbps",
+    "latence": "latence_ms",
+    "disponibilite": "disponibilite_pct",
+}
+
+
+def variations(connexion: Connection, filtres: Filtres, indicateur: str) -> list[dict]:
+    """Variation en % de chaque mesure filtrée par rapport à la mesure précédente de sa cellule.
+
+    Même formule que app.etl.indicateurs.variation(). La mesure précédente est cherchée dans tout
+    l'historique (LAG dans la sous-requête), et les filtres ne s'appliquent qu'après : la première
+    mesure de la période a donc bien une variation si la cellule a une mesure plus ancienne.
+    Vide pour la première mesure d'une cellule, et si la valeur précédente est vide ou nulle.
+    """
+    colonne = COLONNES_VARIATION[indicateur]
+    where, parametres = filtres.clause()
+    lignes = (
+        connexion.execute(
+            text(
+                f"SELECT m.date_mesure, c.code_cellule AS cellule, s.code_site AS site, "
+                f"r.nom AS region, m.{colonne} AS valeur, h.precedente AS valeur_precedente, "
+                "CASE WHEN h.precedente IS NULL OR h.precedente = 0 THEN NULL "
+                f"ELSE (m.{colonne} - h.precedente) / h.precedente * 100 END AS variation "
+                f"FROM (SELECT id_mesure, LAG({colonne}) OVER "
+                f"(PARTITION BY id_cellule ORDER BY date_mesure) AS precedente "
+                f"FROM {SCHEMA}.mesure_kpi) h "
+                f"JOIN {SCHEMA}.mesure_kpi m ON m.id_mesure = h.id_mesure "
+                f"JOIN {SCHEMA}.cellule c ON c.id_cellule = m.id_cellule "
+                f"JOIN {SCHEMA}.site s ON s.id_site = c.id_site "
+                f"JOIN {SCHEMA}.region r ON r.id_region = s.id_region"
+                f"{where} ORDER BY c.code_cellule, m.date_mesure"
+            ),
+            parametres,
+        )
+        .mappings()
+        .all()
+    )
+    resultat = []
+    for ligne in lignes:
+        mesure = dict(ligne)
+        for nom in ("valeur", "valeur_precedente", "variation"):
+            if mesure[nom] is not None:
+                mesure[nom] = float(mesure[nom])
+        resultat.append(mesure)
+    return resultat

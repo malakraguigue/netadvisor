@@ -115,6 +115,8 @@ ACCES = [
     ("GET", "/imports/1/progression", {"ANALYSTE", "ADMIN"}),
     ("GET", "/exports/filtres", {"ANALYSTE", "ADMIN"}),
     ("GET", "/exports/donnees.csv", {"ANALYSTE", "ADMIN"}),
+    # US-14 : variation des mesures, lue par le tableau de bord
+    ("GET", "/kpi/variations", {"ANALYSTE", "RESPONSABLE", "ADMIN"}),
 ]
 
 

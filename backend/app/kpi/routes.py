@@ -1,4 +1,5 @@
-"""Module kpi : Indicateurs du tableau de bord (US-17), filtres (US-18) et courbes (US-19).
+"""Module kpi : Indicateurs du tableau de bord (US-17), filtres (US-18), courbes (US-19) et
+variation des mesures (US-14).
 
 Toutes les routes de ce module exigent un jeton valide et un rôle autorisé (US-02, matrice
 dans app/securite/matrice.py), grâce à la dépendance posée sur le routeur.
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import Engine
 
 from app.base_de_donnees import get_moteur
+from app.exports.depot import Filtres
 from app.kpi import depot
 from app.kpi.depot import FiltresKpi
 from app.securite.matrice import exiger_droit
@@ -135,3 +137,51 @@ def evolution(
             granularite = depot.choisir_granularite(debut, fin)
         points = depot.evolution(connexion, filtres, granularite)
     return {"granularite": granularite, "unites": depot.UNITES, "points": points}
+
+
+class VariationMesure(BaseModel):
+    date_mesure: datetime
+    cellule: str
+    site: str
+    region: str
+    valeur: float | None
+    valeur_precedente: float | None
+    variation: float | None  # en %, vide pour la première mesure de la cellule
+
+
+class Variations(BaseModel):
+    indicateur: str
+    unite: str  # unité de la variation (%), pas celle de l'indicateur
+    mesures: list[VariationMesure]
+
+
+def _texte(valeur: str | None) -> str | None:
+    """Filtre texte : les espaces autour sont ignorés, et un filtre vide ne filtre rien."""
+    return (valeur or "").strip() or None
+
+
+@router.get("/variations", response_model=Variations)
+def variations(
+    indicateur: Literal["trafic", "taux_coupure", "debit", "latence", "disponibilite"] = Query(
+        ..., description="Indicateur dont on veut la variation"
+    ),
+    date_debut: date | None = Query(None, description="Premier jour inclus (AAAA-MM-JJ)"),
+    date_fin: date | None = Query(None, description="Dernier jour inclus (AAAA-MM-JJ)"),
+    region: str | None = Query(None, description="Nom de la région"),
+    site: str | None = Query(None, description="Code du site"),
+    cellule: str | None = Query(None, description="Code de la cellule"),
+    moteur: Engine = Depends(get_moteur),
+) -> dict:
+    """Variation en % de chaque mesure par rapport à la mesure précédente de la même cellule
+    (RG-KPI-03), calculée à la lecture et jamais enregistrée (RG-ETL-11).
+
+    Mêmes filtres que l'export des données (US-09). Mesures triées par cellule puis par date.
+    """
+    if date_debut and date_fin and date_fin < date_debut:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=MESSAGE_PERIODE_INVALIDE
+        )
+    filtres = Filtres(date_debut, date_fin, _texte(region), _texte(site), _texte(cellule))
+    with moteur.connect() as connexion:
+        mesures = depot.variations(connexion, filtres, indicateur)
+    return {"indicateur": indicateur, "unite": "%", "mesures": mesures}
