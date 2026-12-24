@@ -248,17 +248,33 @@ def test_route_filtres_sans_jeton_refusee(client):
 @pytest.mark.parametrize(
     "debut, fin, attendu",
     [
-        (date(2026, 11, 1), date(2026, 11, 1), "heure"),  # 1 jour
-        (date(2026, 11, 1), date(2026, 11, 2), "heure"),  # 2 jours
-        (date(2026, 11, 1), date(2026, 11, 3), "jour"),  # 3 jours
-        (None, None, "jour"),  # base vide : aucune période connue
+        (date(2026, 11, 1), date(2026, 11, 1), 1),
+        (date(2026, 11, 1), date(2026, 11, 3), 3),
+        (date(2026, 11, 1), date(2027, 1, 29), 90),
+        (date(2026, 11, 1), None, None),
     ],
 )
-def test_granularite_selon_la_duree_de_la_periode(debut, fin, attendu):
-    assert depot.choisir_granularite(debut, fin) == attendu
+def test_duree_bornes_incluses(debut, fin, attendu):
+    assert depot.duree_jours(debut, fin) == attendu
 
 
-def simuler_evolution(monkeypatch, etendue=(None, None)):
+@pytest.mark.parametrize(
+    "jours, horaires, attendu",
+    [
+        (1, True, "heure"),
+        (3, True, "heure"),  # RG-DSH-02 : 3 jours donne horaire
+        (3, False, "jour"),  # données journalières : on reste en journalier
+        (4, True, "jour"),  # 4 jours donne journalier
+        (90, True, "jour"),  # 90 jours donne journalier
+        (91, True, "semaine"),  # 91 jours donne hebdomadaire
+        (None, False, "jour"),  # base vide : aucune période connue
+    ],
+)
+def test_granularite_rg_dsh_02(jours, horaires, attendu):
+    assert depot.choisir_granularite(jours, horaires) == attendu
+
+
+def simuler_evolution(monkeypatch, etendue=(None, None), horaires=True):
     recus = []
     point = {k: v for k, v in RESUME.items() if k not in ("premiere_mesure", "derniere_mesure")}
     point["instant"] = datetime(2026, 11, 1)
@@ -269,13 +285,18 @@ def simuler_evolution(monkeypatch, etendue=(None, None)):
 
     monkeypatch.setattr(depot, "evolution", fausse_evolution)
     monkeypatch.setattr(depot, "etendue", lambda connexion, filtres: etendue)
+    monkeypatch.setattr(depot, "donnees_horaires", lambda connexion, filtres: horaires)
     return recus
 
 
-def test_evolution_periode_courte_en_heures(client, monkeypatch):
+def granularite(client, chemin):
+    return client.get(chemin, headers=entetes()).json()["granularite"]
+
+
+def test_evolution_trois_jours_horaires(client, monkeypatch):
     recus = simuler_evolution(monkeypatch)
     reponse = client.get(
-        "/kpi/evolution?debut=2026-11-01&fin=2026-11-02&region=Tanger", headers=entetes()
+        "/kpi/evolution?debut=2026-11-01&fin=2026-11-03&region=Tanger", headers=entetes()
     )
     assert reponse.status_code == 200
     corps = reponse.json()
@@ -283,18 +304,27 @@ def test_evolution_periode_courte_en_heures(client, monkeypatch):
     assert corps["unites"]["debit_moyen"] == "Mbit/s"
     assert corps["points"][0]["instant"].startswith("2026-11-01")
     assert recus == [
-        (FiltresKpi(debut=date(2026, 11, 1), fin=date(2026, 11, 2), region="Tanger"), "heure")
+        (FiltresKpi(debut=date(2026, 11, 1), fin=date(2026, 11, 3), region="Tanger"), "heure")
     ]
 
 
+def test_evolution_trois_jours_donnees_journalieres(client, monkeypatch):
+    simuler_evolution(monkeypatch, horaires=False)
+    assert granularite(client, "/kpi/evolution?debut=2026-11-01&fin=2026-11-03") == "jour"
+
+
+def test_evolution_quatre_jours_et_plus(client, monkeypatch):
+    simuler_evolution(monkeypatch)
+    assert granularite(client, "/kpi/evolution?debut=2026-11-01&fin=2026-11-04") == "jour"
+    assert granularite(client, "/kpi/evolution?debut=2026-11-01&fin=2027-01-29") == "jour"
+    assert granularite(client, "/kpi/evolution?debut=2026-11-01&fin=2027-01-30") == "semaine"
+
+
 def test_evolution_sans_periode_utilise_les_dates_des_mesures(client, monkeypatch):
-    recus = simuler_evolution(
-        monkeypatch, etendue=(datetime(2026, 11, 1, 0), datetime(2026, 11, 1, 23))
-    )
-    assert client.get("/kpi/evolution", headers=entetes()).json()["granularite"] == "heure"
-    recus.clear()
-    simuler_evolution(monkeypatch, etendue=(datetime(2026, 11, 1), datetime(2026, 11, 30)))
-    assert client.get("/kpi/evolution", headers=entetes()).json()["granularite"] == "jour"
+    simuler_evolution(monkeypatch, etendue=(datetime(2026, 11, 1, 0), datetime(2026, 11, 1, 23)))
+    assert granularite(client, "/kpi/evolution") == "heure"
+    simuler_evolution(monkeypatch, etendue=(datetime(2026, 8, 1), datetime(2026, 11, 30)))
+    assert granularite(client, "/kpi/evolution") == "semaine"
 
 
 def test_evolution_granularite_imposee(client, monkeypatch):
@@ -308,7 +338,7 @@ def test_evolution_granularite_imposee(client, monkeypatch):
 
 def test_evolution_granularite_inconnue_refusee(client, monkeypatch):
     simuler_evolution(monkeypatch)
-    assert client.get("/kpi/evolution?granularite=minute", headers=entetes()).status_code == 422
+    assert client.get("/kpi/evolution?granularite=mois", headers=entetes()).status_code == 422
 
 
 def test_evolution_periode_inversee_refusee(client, monkeypatch):
