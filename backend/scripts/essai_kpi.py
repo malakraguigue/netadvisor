@@ -8,6 +8,7 @@ puis importe le scénario 16 (50 000 lignes) et chronomètre le tableau de bord.
 Les imports sont validés (COMMIT) et restent dans la base, comme de vrais imports.
 """
 import csv
+from datetime import datetime
 import os
 import sys
 import time
@@ -119,9 +120,13 @@ verifier("sans période : 30 points journaliers de 36 mesures",
          and all(p["nb_mesures"] == 36 for p in mois["points"]))
 verifier("somme du trafic des points = trafic total du résumé (à l'arrondi près)",
          abs(sum(p["trafic_total"] for p in mois["points"]) - resume["trafic_total"]) < 0.01 * 30)
+# RG-DSH-02 : 3 jours ou moins donne horaire seulement si les données sont horaires.
 jour = get("/kpi/evolution?region=Tanger&debut=2026-11-05&fin=2026-11-05")
-verifier("un seul jour : granularité horaire, 6 mesures de Tanger",
-         jour["granularite"] == "heure" and sum(p["nb_mesures"] for p in jour["points"]) == 6)
+verifier("un jour de données journalières : on reste en journalier (1 point, 6 mesures de Tanger)",
+         jour["granularite"] == "jour" and len(jour["points"]) == 1
+         and jour["points"][0]["nb_mesures"] == 6)
+quatre = get("/kpi/evolution?debut=2026-11-01&fin=2026-11-04")
+verifier("4 jours : journalier, 4 points", quatre["granularite"] == "jour" and len(quatre["points"]) == 4)
 
 print("5. Performance avec 50 000 lignes de plus (scénario 16)")
 # Le scénario 16 est prévu pour une base vide : après le 15, ses cellules CELL_007 à CELL_036
@@ -135,3 +140,19 @@ for chemin in ("/kpi/resume", "/kpi/par-region", "/kpi/filtres", "/kpi/evolution
     durees.append(time.perf_counter() - debut)
 print("   " + ", ".join(f"{d:.2f} s" for d in durees))
 verifier("chaque appel du tableau de bord en moins de 3 s", max(durees) < 3)
+
+print("6. Granularité hebdomadaire et horaire (RG-DSH-02)")
+total = get("/kpi/resume")["nb_mesures"]
+semaines = get("/kpi/evolution")  # du 1er août au 30 novembre : plus de 90 jours
+verifier("plus de 90 jours : hebdomadaire, chaque point un lundi, toutes les mesures comptées",
+         semaines["granularite"] == "semaine"
+         and all(datetime.fromisoformat(p["instant"]).weekday() == 0 for p in semaines["points"])
+         and sum(p["nb_mesures"] for p in semaines["points"]) == total)
+rapport = importer("18_etl_dates_et_cles.csv")  # seul scénario avec des heures
+print("  ", rapport["statut"], rapport.get("nb_lignes_chargees"), "lignes chargées")
+heures = get("/kpi/evolution?cellule=CELL_001&debut=2026-11-01&fin=2026-11-01")
+verifier("1 jour de données horaires : horaire, points à 0 h, 8 h, 14 h et 20 h",
+         heures["granularite"] == "heure"
+         and [datetime.fromisoformat(p["instant"]).hour for p in heures["points"]] == [0, 8, 14, 20])
+trois = get("/kpi/evolution?cellule=CELL_001&debut=2026-11-01&fin=2026-11-03")
+verifier("3 jours avec des heures : horaire", trois["granularite"] == "heure")

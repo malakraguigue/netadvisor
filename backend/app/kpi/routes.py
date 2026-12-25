@@ -105,11 +105,11 @@ def filtres(moteur: Engine = Depends(get_moteur)) -> list[dict]:
 
 
 class PointKpi(Indicateurs):
-    instant: datetime  # début de l'heure ou du jour
+    instant: datetime  # début de l'heure, du jour ou de la semaine (lundi)
 
 
 class EvolutionKpi(BaseModel):
-    granularite: Literal["heure", "jour"]
+    granularite: Literal["heure", "jour", "semaine"]
     unites: dict[str, str]
     points: list[PointKpi]
 
@@ -117,14 +117,16 @@ class EvolutionKpi(BaseModel):
 @router.get("/evolution", response_model=EvolutionKpi)
 def evolution(
     filtres: FiltresKpi = Depends(filtres_kpi),
-    granularite: Literal["heure", "jour"] | None = Query(
+    granularite: Literal["heure", "jour", "semaine"] | None = Query(
         None, description="Imposée ; sinon choisie selon la durée de la période"
     ),
     moteur: Engine = Depends(get_moteur),
 ) -> dict:
     """Courbes des KPI dans le temps (US-19), avec les mêmes filtres que le résumé.
 
-    Sans granularité imposée : horaire si la période dure 2 jours ou moins, sinon journalière.
+    Sans granularité imposée, règle RG-DSH-02 sur la période du filtre (bornes incluses) :
+    3 jours ou moins : horaire si les données sont horaires, sinon journalier ;
+    4 à 90 jours : journalier ; plus de 90 jours : hebdomadaire.
     Une borne absente est remplacée par la date de la première ou dernière mesure filtrée.
     """
     with moteur.connect() as connexion:
@@ -134,7 +136,13 @@ def evolution(
                 premiere, derniere = depot.etendue(connexion, filtres)
                 debut = debut or (premiere.date() if premiere else None)
                 fin = fin or (derniere.date() if derniere else None)
-            granularite = depot.choisir_granularite(debut, fin)
+            jours = depot.duree_jours(debut, fin)
+            horaires = (
+                jours is not None
+                and jours <= depot.JOURS_MAX_HORAIRE
+                and depot.donnees_horaires(connexion, filtres)
+            )
+            granularite = depot.choisir_granularite(jours, horaires)
         points = depot.evolution(connexion, filtres, granularite)
     return {"granularite": granularite, "unites": depot.UNITES, "points": points}
 

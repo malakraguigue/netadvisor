@@ -148,12 +148,13 @@ def arborescence(connexion: Connection) -> list[dict]:
     ]
 
 
-# Granularité des courbes (US-19) -> format Oracle de TRUNC. Valeurs fixes : jamais collées
-# depuis la requête de l'utilisateur.
-GRANULARITES = {"heure": "HH", "jour": "DD"}
-# Proposition à valider par l'Analyse : point horaire si la période couvre 2 jours ou moins,
-# point journalier au-delà.
-JOURS_MAX_HORAIRE = 2
+# Granularité des courbes (US-19, règle RG-DSH-02) -> format Oracle de TRUNC. Valeurs fixes :
+# jamais collées depuis la requête de l'utilisateur. « IW » : semaine ISO, du lundi au dimanche.
+GRANULARITES = {"heure": "HH", "jour": "DD", "semaine": "IW"}
+# RG-DSH-02, bornes incluses : horaire jusqu'à 3 jours (si les données sont horaires),
+# journalier de 4 à 90 jours, hebdomadaire au-delà.
+JOURS_MAX_HORAIRE = 3
+JOURS_MAX_JOURNALIER = 90
 
 
 def etendue(connexion: Connection, filtres: FiltresKpi) -> tuple:
@@ -165,15 +166,37 @@ def etendue(connexion: Connection, filtres: FiltresKpi) -> tuple:
     return ligne[0], ligne[1]
 
 
-def choisir_granularite(debut: date | None, fin: date | None) -> str:
-    """« heure » si la période (bornes incluses) dure JOURS_MAX_HORAIRE jours ou moins."""
-    if debut and fin and (fin - debut).days + 1 <= JOURS_MAX_HORAIRE:
-        return "heure"
-    return "jour"
+def donnees_horaires(connexion: Connection, filtres: FiltresKpi) -> bool:
+    """Vrai si au moins une mesure filtrée porte une heure (autre que minuit).
+
+    Un fichier journalier n'a que des dates à 00:00 : un point « par heure » n'aurait alors
+    qu'un point par jour, donc RG-DSH-02 garde le journalier.
+    """
+    where, parametres = clause_where(filtres)
+    condition = "m.date_mesure <> TRUNC(m.date_mesure)"
+    where = f"{where} AND {condition}" if where else f"WHERE {condition}"
+    requete = f"SELECT COUNT(*) FROM (SELECT 1 {_DEPUIS} {where} FETCH FIRST 1 ROW ONLY)"
+    return connexion.execute(text(requete), parametres).scalar_one() > 0
+
+
+def duree_jours(debut: date | None, fin: date | None) -> int | None:
+    """Nombre de jours de la période, bornes incluses (None si une borne manque)."""
+    return (fin - debut).days + 1 if debut and fin else None
+
+
+def choisir_granularite(jours: int | None, horaires: bool) -> str:
+    """Granularité selon RG-DSH-02 (jours : durée de la période, bornes incluses)."""
+    if jours is None:
+        return "jour"
+    if jours <= JOURS_MAX_HORAIRE:
+        return "heure" if horaires else "jour"
+    if jours <= JOURS_MAX_JOURNALIER:
+        return "jour"
+    return "semaine"
 
 
 def evolution(connexion: Connection, filtres: FiltresKpi, granularite: str) -> list[dict]:
-    """Un point par heure ou par jour : mêmes indicateurs que le résumé, dans l'ordre du temps."""
+    """Un point par heure, jour ou semaine : trafic additionné, autres KPI moyennés (RG-KPI)."""
     instant = f"TRUNC(m.date_mesure, '{GRANULARITES[granularite]}')"
     where, parametres = clause_where(filtres)
     lignes = (
